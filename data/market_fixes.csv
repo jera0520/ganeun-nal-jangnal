@@ -1,0 +1,23 @@
+region,market,action,cycle,address,lat,lon,source,note
+경북 경주시,감포시장,fix,3일+8일,,,,https://gyeongju.go.kr/tour/page.do?mnu_uid=4826,원본 4일+9일. 경주시와 경상북도 안내는 3·8일
+경기 파주시,광탄시장,fix,5일+10일,,,,https://www.paju.go.kr/www/www_02/industry/industry_01/industry_company_02.jsp,원본 3일+8일. 파주시 안내는 광탄장 0·5일
+경북 영덕군,남정시장,fix,2일+7일,,,,https://ydstay.kr/theme/V/31,원본 4일+9일. 영덕문화관광재단과 경상북도 안내는 2·7일
+전남 완도군,완도남양시장(구 완도종합시장),drop,,,,,https://www.wando.go.kr/tour/sub.cs?m=263,원본 5일+10일. 5·10일에 서는 장은 바로 옆 완도전통시장이라 바꿔 적음
+전남 완도군,완도전통시장,add,5일+10일,전남광주통합특별시 완도군 완도읍 군내리 1249-2,,,https://www.wando.go.kr/tour/sub.cs?m=263,완도군 안내
+부산,구포시장,add,3일+8일,부산광역시 북구 구포시장2길 7,,,https://english.visitkorea.or.kr/svc/whereToGo/locIntrdn/rgnContentsView.do?vcontsId=66092,원본은 매일 여는 시장으로만 적음. 한국관광공사 안내는 3·8일
+부산,하단오일상설시장,add,2일+7일,부산광역시 사하구 하신중앙로 265,,,https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=c2643c83-b294-4d25-b20b-eba78aa96a39,한국관광공사 안내
+전남 여수시,여수 서시장,add,4일+9일,전남광주통합특별시 여수시 좌수영로 16-6,,,https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=6898b7d2-9a0d-469b-93e5-5dc741637d9f,한국관광공사 안내
+경북 영주시,영주공설시장(영주장),add,5일+10일,경상북도 영주시 구성로330번길 34-1,,,https://www.gb.go.kr/Main/design/section/economy/trad_market.htm,경상북도 안내
+경북 영주시,풍기인삼시장(풍기장),add,3일+8일,경상북도 영주시 풍기읍 인삼로 8,,,https://www.gb.go.kr/Main/design/section/economy/trad_market.htm,경상북도 안내
+경북 구미시,구미새마을중앙시장,check,,,,,https://www.gb.go.kr/Main/design/section/economy/trad_market.htm,경상북도 안내에는 상설시장으로만 나옴
+경북 구미시,종합제일시장,check,,,,,https://www.gb.go.kr/Main/design/section/economy/trad_market.htm,경상북도 안내에는 상설시장으로만 나옴
+경북 경주시,북부상가시장,check,,,,,https://www.gb.go.kr/Main/design/section/economy/trad_market.htm,경상북도 안내에는 상설시장으로만 나옴
+강원 정선군,정선사북시장,check,,,,,,다른 공공 안내에는 상설시장으로만 나옴
+충남 논산시,화지중앙시장,check,,,,,https://www.nonsan.go.kr/tour/html/sub04/040501.html,논산시 안내에 장날이 없음
+대구,목련시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
+충남 보령시,동부시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
+경남 창원시,진동전통시장,check,,,,,https://www.changwon.go.kr/cwportal/biz/11152/11316/11385.web,창원시 오일장 안내에는 진동시장만 있음
+경남 남해군,남면공설시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
+경남 남해군,이동공설시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
+충남 부여군,부여 새시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
+경남 하동군,옥종공설시장,addr,,경상남도 하동군 옥종면 옥종시장길 5,,,,원본 도로명은 옥종사장길(오타)

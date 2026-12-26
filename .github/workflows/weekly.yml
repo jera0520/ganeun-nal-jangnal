@@ -1,0 +1,97 @@
+name: Weekly GenRank Update & Deploy
+
+on:
+  schedule:
+    # 일요일 21:00 UTC (월요일 06:00 KST)
+    - cron: '0 21 * * 0'
+    # 화요일 21:00 UTC (수요일 06:00 KST)
+    - cron: '0 21 * * 2'
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions: {}
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Fetch weekly GenRank data
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        env:
+          GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
+        run: node scripts/fetch-genrank.mjs
+
+      - name: Build and test site (local address)
+        run: node build.mjs && node test.mjs
+
+      - name: Compute BASE_PATH and SITE_URL
+        run: |
+          OWNER_LC="${GITHUB_REPOSITORY_OWNER,,}"
+          REPO="${GITHUB_REPOSITORY#*/}"
+          if [ "${REPO,,}" = "${OWNER_LC}.github.io" ]; then
+            BASE_PATH=""
+            SITE_URL="https://${OWNER_LC}.github.io"
+          else
+            BASE_PATH="/${REPO}"
+            SITE_URL="https://${OWNER_LC}.github.io"
+          fi
+          {
+            echo "BASE_PATH=${BASE_PATH}"
+            echo "SITE_URL=${SITE_URL}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build site for GitHub Pages
+        run: node build.mjs
+
+      - name: Commit updated week.json
+        if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+        run: |
+          if ! git diff --quiet -- data/genrank/week.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/genrank/week.json
+            WEEK_START="$(node --input-type=module -e 'import fs from "node:fs"; console.log(JSON.parse(fs.readFileSync("data/genrank/week.json","utf8")).week_start)')"
+            git commit -m "chore(data): update GenRank week.json (${WEEK_START})"
+            git push
+          else
+            echo "data/genrank/week.json 변경 없음 — 커밋 생략"
+          fi
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

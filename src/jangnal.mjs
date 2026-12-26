@@ -1,0 +1,1474 @@
+// 순수 JS 장날 계산·지역 열쇠·좌표 거리·음력·ICS 모듈 (Node와 브라우저 공용)
+
+const WEEKDAYS_SHORT = ['일', '월', '화', '수', '목', '금', '토'];
+const WEEKDAYS_LONG = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
+
+const SOLAR_HOLIDAYS = {
+  '01-01': '신정',
+  '03-01': '삼일절',
+  '05-05': '어린이날',
+  '06-06': '현충일',
+  '08-15': '광복절',
+  '10-03': '개천절',
+  '10-09': '한글날',
+  '12-25': '성탄절',
+};
+
+// 2026~2027 대체공휴일
+const SUBSTITUTE_HOLIDAYS = {
+  '2026-03-02': '삼일절 대체공휴일',
+  '2026-05-25': '부처님오신날 대체공휴일',
+  '2026-08-17': '광복절 대체공휴일',
+  '2026-10-05': '개천절 대체공휴일',
+  '2027-02-09': '설 대체공휴일',
+  '2027-08-16': '광복절 대체공휴일',
+  '2027-10-04': '개천절 대체공휴일',
+  '2027-10-11': '한글날 대체공휴일',
+  '2027-12-27': '성탄절 대체공휴일',
+};
+
+const PROVINCE_SHORT = {
+  강원특별자치도: '강원',
+  강원도: '강원',
+  경기도: '경기',
+  경상북도: '경북',
+  경상남도: '경남',
+  충청북도: '충북',
+  충청남도: '충남',
+  전북특별자치도: '전북',
+  전라북도: '전북',
+  전라남도: '전남',
+  제주특별자치도: '제주',
+  제주도: '제주',
+};
+
+const METRO_SHORT = {
+  서울특별시: '서울',
+  부산광역시: '부산',
+  대구광역시: '대구',
+  인천광역시: '인천',
+  광주광역시: '광주',
+  대전광역시: '대전',
+  울산광역시: '울산',
+  세종특별자치시: '세종',
+};
+
+const METRO_SHORT_SET = new Set(Object.values(METRO_SHORT));
+const AMBIGUOUS_SHORT_NAMES = new Set(['고성', '광주']);
+
+const REGION_AREAS = [
+  { id: 'all', label: '전국' },
+  { id: 'sudogwon', label: '수도권' },
+  { id: 'gangwon', label: '강원' },
+  { id: 'chungcheong', label: '충청' },
+  { id: 'jeolla', label: '전라' },
+  { id: 'gyeongsang', label: '경상' },
+  { id: 'jeju', label: '제주' },
+];
+
+const REGION_AREA_BY_PREFIX = {
+  서울: 'sudogwon',
+  인천: 'sudogwon',
+  경기: 'sudogwon',
+  강원: 'gangwon',
+  충북: 'chungcheong',
+  충남: 'chungcheong',
+  대전: 'chungcheong',
+  세종: 'chungcheong',
+  전북: 'jeolla',
+  전남: 'jeolla',
+  광주: 'jeolla',
+  경북: 'gyeongsang',
+  경남: 'gyeongsang',
+  대구: 'gyeongsang',
+  부산: 'gyeongsang',
+  울산: 'gyeongsang',
+  제주: 'jeju',
+};
+
+const QUESTION_SEASONS = {
+  'cultural-best-general-3': {
+    id: 'cherry',
+    label: '벚꽃철',
+    startMonth: 3,
+    startDay: 20,
+    endMonth: 4,
+    endDay: 20,
+  },
+  'travel-mountains-best-general': {
+    id: 'autumn',
+    label: '단풍철',
+    startMonth: 10,
+    startDay: 1,
+    endMonth: 11,
+    endDay: 20,
+  },
+  'travel-mountains-best-general-2': {
+    id: 'winter',
+    label: '겨울철',
+    startMonth: 12,
+    startDay: 1,
+    endMonth: 2,
+    endDay: 29,
+  },
+  'cultural-best-general-5': {
+    id: 'winter',
+    label: '겨울철',
+    startMonth: 12,
+    startDay: 1,
+    endMonth: 2,
+    endDay: 29,
+  },
+};
+
+const REGION_SLUGS = {
+  서울: 'seoul',
+  부산: 'busan',
+  대구: 'daegu',
+  인천: 'incheon',
+  광주: 'gwangju',
+  대전: 'daejeon',
+  울산: 'ulsan',
+  세종: 'sejong',
+  '울산 울주군': 'ulsan-ulju',
+  '인천 강화군': 'incheon-ganghwa',
+  '대구 군위군': 'daegu-gunwi',
+  '대구 달성군': 'daegu-dalseong',
+  '부산 기장군': 'busan-gijang',
+  '강원 강릉시': 'gangneung',
+  '강원 고성군': 'gangwon-goseong',
+  '강원 동해시': 'donghae',
+  '강원 삼척시': 'samcheok',
+  '강원 속초시': 'sokcho',
+  '강원 양양군': 'yangyang',
+  '강원 원주시': 'wonju',
+  '강원 정선군': 'jeongseon',
+  '강원 철원군': 'cheorwon',
+  '강원 춘천시': 'chuncheon',
+  '강원 태백시': 'taebaek',
+  '강원 평창군': 'pyeongchang',
+  '강원 화천군': 'hwacheon',
+  '강원 횡성군': 'hoengseong',
+  '경기 가평군': 'gapyeong',
+  '경기 고양시': 'goyang',
+  '경기 광주시': 'gyeonggi-gwangju',
+  '경기 수원시': 'suwon',
+  '경기 안성시': 'anseong',
+  '경기 양평군': 'yangpyeong',
+  '경기 용인시': 'yongin',
+  '경기 파주시': 'paju',
+  '경기 포천시': 'pocheon',
+  '경기 하남시': 'hanam',
+  '경기 화성시': 'hwaseong',
+  '경남 고성군': 'gyeongnam-goseong',
+  '경남 남해군': 'namhae',
+  '경남 밀양시': 'miryang',
+  '경남 진주시': 'jinju',
+  '경남 창원시': 'changwon',
+  '경남 통영시': 'tongyeong',
+  '경남 하동군': 'hadong',
+  '경남 합천군': 'hapcheon',
+  '경북 경주시': 'gyeongju',
+  '경북 고령군': 'goryeong',
+  '경북 구미시': 'gumi',
+  '경북 김천시': 'gimcheon',
+  '경북 봉화군': 'bonghwa',
+  '경북 안동시': 'andong',
+  '경북 영덕군': 'yeongdeok',
+  '경북 영주시': 'yeongju',
+  '경북 울릉군': 'ulleung',
+  '경북 청송군': 'cheongsong',
+  '경북 칠곡군': 'chilgok',
+  '전남 구례군': 'gurye',
+  '전남 나주시': 'naju',
+  '전남 담양군': 'damyang',
+  '전남 목포시': 'mokpo',
+  '전남 보성군': 'boseong',
+  '전남 순천시': 'suncheon',
+  '전남 신안군': 'sinan',
+  '전남 여수시': 'yeosu',
+  '전남 완도군': 'wando',
+  '전남 장성군': 'jangseong',
+  '전남 함평군': 'hampyeong',
+  '전북 군산시': 'gunsan',
+  '전북 무주군': 'muju',
+  '전북 부안군': 'buan',
+  '전북 순창군': 'sunchang',
+  '전북 전주시': 'jeonju',
+  '전북 정읍시': 'jeongeup',
+  '제주 서귀포시': 'seogwipo',
+  '제주 제주시': 'jeju',
+  '충남 공주시': 'gongju',
+  '충남 논산시': 'nonsan',
+  '충남 보령시': 'boryeong',
+  '충남 부여군': 'buyeo',
+  '충남 서천군': 'seocheon',
+  '충남 아산시': 'asan',
+  '충남 천안시': 'cheonan',
+  '충남 청양군': 'cheongyang',
+  '충남 태안군': 'taean',
+  '충북 단양군': 'danyang',
+  '충북 영동군': 'yeongdong',
+  '충북 제천시': 'jecheon',
+  '충북 청주시': 'cheongju',
+};
+
+const INITIALS = [
+  'g', 'kk', 'n', 'd', 'tt', 'r', 'm', 'b', 'pp', 's',
+  'ss', '', 'j', 'jj', 'ch', 'k', 't', 'p', 'h',
+];
+const MEDIALS = [
+  'a', 'ae', 'ya', 'yae', 'eo', 'e', 'yeo', 'ye', 'o', 'wa',
+  'wae', 'oe', 'yo', 'u', 'wo', 'we', 'wi', 'yu', 'eu', 'ui', 'i',
+];
+const FINALS = [
+  '', 'k', 'k', 'k', 'n', 'n', 'n', 't', 'l', 'l',
+  'l', 'l', 'l', 'l', 'l', 'l', 'm', 'p', 'p', 't',
+  't', 'ng', 't', 't', 'k', 't', 'p', 't',
+];
+
+const lunarFormatterCache = (() => {
+  try {
+    return new Intl.DateTimeFormat('ko-KR-u-ca-dangi', {
+      month: 'numeric',
+      day: 'numeric',
+      timeZone: 'Asia/Seoul',
+    });
+  } catch {
+    return null;
+  }
+})();
+
+export function normalizeBasePath(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed || trimmed === '/') return '';
+  const withLead = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  return withLead.replace(/\/+$/, '');
+}
+
+export function normalizeSiteUrl(raw) {
+  const trimmed = String(raw || '').trim();
+  if (!trimmed) return 'http://localhost:8080';
+  return trimmed.replace(/\/+$/, '');
+}
+
+export function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+export function parseDateStr(dateStr) {
+  if (typeof dateStr !== 'string') return null;
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr.trim());
+  if (!m) return null;
+  const year = Number(m[1]);
+  const month = Number(m[2]);
+  const day = Number(m[3]);
+  const dt = new Date(Date.UTC(year, month - 1, day));
+  if (
+    dt.getUTCFullYear() !== year ||
+    dt.getUTCMonth() + 1 !== month ||
+    dt.getUTCDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
+}
+
+export function formatDateStr(year, month, day) {
+  return `${String(year).padStart(4, '0')}-${pad2(month)}-${pad2(day)}`;
+}
+
+export function addDays(dateStr, delta) {
+  const parsed = parseDateStr(dateStr);
+  if (!parsed) throw new Error(`잘못된 날짜: ${dateStr}`);
+  const dt = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day + delta));
+  return formatDateStr(dt.getUTCFullYear(), dt.getUTCMonth() + 1, dt.getUTCDate());
+}
+
+export function diffDays(fromDateStr, toDateStr) {
+  const a = parseDateStr(fromDateStr);
+  const b = parseDateStr(toDateStr);
+  if (!a || !b) return NaN;
+  const msA = Date.UTC(a.year, a.month - 1, a.day);
+  const msB = Date.UTC(b.year, b.month - 1, b.day);
+  return Math.round((msB - msA) / 86400000);
+}
+
+export function buildDateRange(
+  todayStr,
+  { pastDays = 30, futureDays = 60, minDate = '2026-12-25' } = {}
+) {
+  const rawStart = addDays(todayStr, -pastDays);
+  const startDate = minDate && rawStart < minDate ? minDate : rawStart;
+  const endDate = addDays(todayStr, futureDays);
+  const dates = [];
+  let cur = startDate;
+  while (cur <= endDate) {
+    dates.push(cur);
+    cur = addDays(cur, 1);
+  }
+  return { dates, startDate, endDate };
+}
+
+export function getStaleDataMessage(weekStart, todayStr) {
+  const parsedWeek = parseDateStr(weekStart);
+  const age = diffDays(weekStart, todayStr);
+  if (!parsedWeek || !Number.isFinite(age) || age <= 15) return '';
+  return `새 주 자료를 아직 받지 못했습니다. ${parsedWeek.month}월 ${parsedWeek.day}일 주 답입니다.`;
+}
+
+export function getRegionAreas() {
+  return REGION_AREAS.slice();
+}
+
+export function getAreaLabel(areaId) {
+  const found = REGION_AREAS.find((a) => a.id === areaId);
+  return found ? found.label : '전국';
+}
+
+export function regionToArea(region) {
+  const prefix = String(region || '').trim().split(/\s+/)[0] || '';
+  return REGION_AREA_BY_PREFIX[prefix] || '';
+}
+
+export function getQuestionSeason(questionSlug) {
+  if (!questionSlug) return null;
+  if (Object.prototype.hasOwnProperty.call(QUESTION_SEASONS, questionSlug)) {
+    return QUESTION_SEASONS[questionSlug];
+  }
+  return null;
+}
+
+export function isDateInSeason(season, dateStr) {
+  if (!season) return true;
+  const parsed = parseDateStr(dateStr);
+  if (!parsed) return true;
+  const md = parsed.month * 100 + parsed.day;
+  const start = season.startMonth * 100 + season.startDay;
+  const end = season.endMonth * 100 + season.endDay;
+  if (start <= end) {
+    return md >= start && md <= end;
+  }
+  return md >= start || md <= end;
+}
+
+export function getPlaceSeasonInfo(place, dateStr) {
+  const mentions = Array.isArray(place && place.mentions) ? place.mentions : [];
+  const qSlugs = [];
+  for (const m of mentions) {
+    const q = m && (m.q || m.question);
+    if (q) qSlugs.push(q);
+  }
+  if (qSlugs.length === 0 && Array.isArray(place && place.questions)) {
+    for (const q of place.questions) {
+      if (q) qSlugs.push(q);
+    }
+  }
+  if (qSlugs.length === 0) {
+    return { inSeason: true, seasonLabels: [] };
+  }
+  const seasons = [];
+  for (const q of qSlugs) {
+    const s = getQuestionSeason(q);
+    if (!s) {
+      return { inSeason: true, seasonLabels: [] };
+    }
+    seasons.push(s);
+  }
+  const inSeason = dateStr
+    ? seasons.some((s) => isDateInSeason(s, dateStr))
+    : true;
+  const seen = new Set();
+  const seasonLabels = [];
+  for (const s of seasons) {
+    if (!seen.has(s.label)) {
+      seen.add(s.label);
+      seasonLabels.push(s.label);
+    }
+  }
+  return { inSeason, seasonLabels };
+}
+
+export function getTodayKST(now = new Date()) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Seoul',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(now);
+  const map = {};
+  for (const p of parts) {
+    if (p.type !== 'literal') map[p.type] = p.value;
+  }
+  return `${map.year}-${map.month}-${map.day}`;
+}
+
+export function getWeekdayInfo(dateStr) {
+  const parsed = parseDateStr(dateStr);
+  if (!parsed) throw new Error(`잘못된 날짜: ${dateStr}`);
+  const idx = new Date(Date.UTC(parsed.year, parsed.month - 1, parsed.day)).getUTCDay();
+  return {
+    index: idx,
+    short: WEEKDAYS_SHORT[idx],
+    long: WEEKDAYS_LONG[idx],
+  };
+}
+
+export function getLunarDate(dateStr) {
+  const parsed = parseDateStr(dateStr);
+  if (!parsed || !lunarFormatterCache) {
+    return { month: null, day: null, isLeap: false, label: '' };
+  }
+  const dt = new Date(`${dateStr}T12:00:00+09:00`);
+  const parts = lunarFormatterCache.formatToParts(dt);
+  let monthRaw = '';
+  let dayRaw = '';
+  for (const p of parts) {
+    if (p.type === 'month') monthRaw = p.value;
+    if (p.type === 'day') dayRaw = p.value;
+  }
+  const isLeap = monthRaw.includes('윤') || monthRaw.includes('bis');
+  const monthNum = parseInt(monthRaw.replace(/[^\d]/g, ''), 10);
+  const dayNum = parseInt(dayRaw.replace(/[^\d]/g, ''), 10);
+  if (!Number.isFinite(monthNum) || !Number.isFinite(dayNum)) {
+    return { month: null, day: null, isLeap: false, label: '' };
+  }
+  const leapPrefix = isLeap ? '윤' : '';
+  return {
+    month: monthNum,
+    day: dayNum,
+    isLeap,
+    label: `음력 ${leapPrefix}${monthNum}월 ${dayNum}일`,
+  };
+}
+
+export function getHolidayInfo(dateStr) {
+  const parsed = parseDateStr(dateStr);
+  if (!parsed) {
+    return {
+      isHoliday: false,
+      name: null,
+      isMajorHolidayNeedCheck: false,
+      needCheckReason: null,
+    };
+  }
+
+  const mmdd = `${pad2(parsed.month)}-${pad2(parsed.day)}`;
+  let name = SOLAR_HOLIDAYS[mmdd] || SUBSTITUTE_HOLIDAYS[dateStr] || null;
+  let isMajorHolidayNeedCheck = false;
+  let needCheckReason = null;
+
+  // 설날(음력 1월 1일)과 앞뒤 하루, 추석(음력 8월 15일)과 앞뒤 하루 판별
+  const lunar = getLunarDate(dateStr);
+  const nextLunar = getLunarDate(addDays(dateStr, 1));
+  const prevLunar = getLunarDate(addDays(dateStr, -1));
+
+  if (!lunar.isLeap && lunar.month === 1 && lunar.day === 1) {
+    name = '설날';
+    isMajorHolidayNeedCheck = true;
+    needCheckReason = '설 연휴';
+  } else if (!nextLunar.isLeap && nextLunar.month === 1 && nextLunar.day === 1) {
+    name = name || '설 연휴';
+    isMajorHolidayNeedCheck = true;
+    needCheckReason = '설 연휴';
+  } else if (!prevLunar.isLeap && prevLunar.month === 1 && prevLunar.day === 1) {
+    name = name || '설 연휴';
+    isMajorHolidayNeedCheck = true;
+    needCheckReason = '설 연휴';
+  } else if (!lunar.isLeap && lunar.month === 8 && lunar.day === 15) {
+    name = '추석';
+    isMajorHolidayNeedCheck = true;
+    needCheckReason = '추석 연휴';
+  } else if (!lunar.isLeap && lunar.month === 8 && (lunar.day === 14 || lunar.day === 16)) {
+    name = name || '추석 연휴';
+    isMajorHolidayNeedCheck = true;
+    needCheckReason = '추석 연휴';
+  } else if (!lunar.isLeap && lunar.month === 4 && lunar.day === 8) {
+    name = name || '부처님오신날';
+  }
+
+  return {
+    isHoliday: Boolean(name),
+    name,
+    isMajorHolidayNeedCheck,
+    needCheckReason,
+  };
+}
+
+export function getDateTone(dateStr) {
+  const wd = getWeekdayInfo(dateStr);
+  const holiday = getHolidayInfo(dateStr);
+  if (wd.index === 0 || holiday.isHoliday) return 'holiday';
+  if (wd.index === 6) return 'saturday';
+  return 'weekday';
+}
+
+/**
+ * 주기 문자열 파싱
+ * - '매일' 또는 빈 값 -> null (장날 목록에서 제외)
+ * - '2일+7일' -> [2, 7]
+ * - '5일+10일' -> [5, 10]
+ * - '4일' -> [4]
+ * - '2일+4일+7일+9일' -> [2, 4, 7, 9]
+ */
+export function parseCycle(cycleStr) {
+  if (typeof cycleStr !== 'string') return null;
+  const trimmed = cycleStr.trim();
+  if (!trimmed || trimmed === '매일') return null;
+  const parts = trimmed.split('+').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 0) return null;
+  const slots = new Set();
+  for (const p of parts) {
+    const m = /^(\d+)일$/.exec(p);
+    if (!m) return null;
+    const num = Number(m[1]);
+    if (!Number.isInteger(num) || num < 1 || num > 10) return null;
+    slots.add(num);
+  }
+  return Array.from(slots).sort((a, b) => a - b);
+}
+
+/**
+ * 특정 날짜에 시장 개장 상태 반환
+ * 반환값: { status: 'open' | 'needs_check' | 'closed' | 'excluded', reason: string | null }
+ */
+export function getMarketStatusOnDate(cycleOrSlotsOrMarket, dateStr) {
+  const isMarketObj =
+    cycleOrSlotsOrMarket &&
+    typeof cycleOrSlotsOrMarket === 'object' &&
+    !Array.isArray(cycleOrSlotsOrMarket);
+  const slots = Array.isArray(cycleOrSlotsOrMarket)
+    ? cycleOrSlotsOrMarket
+    : isMarketObj
+      ? cycleOrSlotsOrMarket.slots || parseCycle(cycleOrSlotsOrMarket.cycle)
+      : parseCycle(cycleOrSlotsOrMarket);
+
+  if (!slots || slots.length === 0) {
+    return { status: 'excluded', reason: null };
+  }
+  const parsed = parseDateStr(dateStr);
+  if (!parsed) throw new Error(`잘못된 날짜: ${dateStr}`);
+
+  const { day } = parsed;
+  const daySlot = day % 10 === 0 ? 10 : day % 10;
+  if (!slots.includes(daySlot)) {
+    return { status: 'closed', reason: null };
+  }
+
+  if (isMarketObj && cycleOrSlotsOrMarket.forceCheck) {
+    return {
+      status: 'needs_check',
+      reason: cycleOrSlotsOrMarket.forceCheckReason || '다른 안내로 확인 안 됨',
+    };
+  }
+
+  const holiday = getHolidayInfo(dateStr);
+  if (holiday.isMajorHolidayNeedCheck) {
+    return { status: 'needs_check', reason: holiday.needCheckReason };
+  }
+  if (day === 31) {
+    return { status: 'needs_check', reason: '31일' };
+  }
+  return { status: 'open', reason: null };
+}
+
+export function parseCSV(text) {
+  const cleanText = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    if (inQuotes) {
+      if (ch === '"' && cleanText[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ',') {
+        row.push(cur);
+        cur = '';
+      } else if (ch === '\r' && cleanText[i + 1] === '\n') {
+        row.push(cur);
+        rows.push(row);
+        row = [];
+        cur = '';
+        i++;
+      } else if (ch === '\n') {
+        row.push(cur);
+        rows.push(row);
+        row = [];
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+  }
+  if (cur.length > 0 || row.length > 0) {
+    row.push(cur);
+    rows.push(row);
+  }
+  return rows;
+}
+
+/**
+ * 시장 주소에서 지역 열쇠(region) 추출
+ * - 전남광주통합특별시 ○○구 -> 광주
+ * - 전남광주통합특별시 ○○시/군 -> 전남 ○○시/군
+ * - 강원특별자치도 ○○ -> 강원 ○○ (경북·경남·충북·충남·전북·전남·경기·제주 동일)
+ * - 특별시·광역시·특별자치시 -> 두 글자(대구, 서울, 부산 등), 단 광역시의 군은 '울산 울주군', '인천 강화군', '대구 군위군'처럼 따로
+ */
+export function addressToRegion(address) {
+  const addr = String(address || '').trim();
+  if (!addr) return '';
+  const parts = addr.split(/\s+/);
+  const sido = parts[0] || '';
+  const sigungu = parts[1] || '';
+  if (!sido) return '';
+
+  if (sido === '전남광주통합특별시') {
+    if (sigungu.endsWith('구')) return '광주';
+    if (sigungu.endsWith('시') || sigungu.endsWith('군')) return `전남 ${sigungu}`;
+    return '';
+  }
+
+  if (Object.prototype.hasOwnProperty.call(METRO_SHORT, sido)) {
+    const short = METRO_SHORT[sido];
+    if (sigungu.endsWith('군')) return `${short} ${sigungu}`;
+    return short;
+  }
+
+  if (Object.prototype.hasOwnProperty.call(PROVINCE_SHORT, sido)) {
+    const short = PROVINCE_SHORT[sido];
+    if (sigungu) return `${short} ${sigungu}`;
+    return short;
+  }
+
+  return '';
+}
+
+export function median(values) {
+  if (!Array.isArray(values) || values.length === 0) return null;
+  const sorted = values.slice().sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 1) return sorted[mid];
+  return (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+export function haversineKm(a, b) {
+  if (!a || !b) return Infinity;
+  const R = 6371;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(b.lat - a.lat);
+  const dLon = toRad(b.lon - a.lon);
+  const sinLat = Math.sin(dLat / 2);
+  const sinLon = Math.sin(dLon / 2);
+  const h =
+    sinLat * sinLat +
+    Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * sinLon * sinLon;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function parseMarketsCSV(csvText) {
+  const rows = parseCSV(csvText);
+  if (rows.length < 2) {
+    return {
+      markets: [],
+      regionCenters: {},
+      stats: {
+        totalRows: 0,
+        dailyCount: 0,
+        periodicCount: 0,
+        skippedRows: 0,
+        dataDate: '',
+      },
+    };
+  }
+  const header = rows[0].map((h) => h.trim());
+  const idx = (name) => header.indexOf(name);
+  const colName = idx('시장명');
+  const colType = idx('시장유형');
+  const colRoad = idx('소재지도로명주소');
+  const colJibun = idx('소재지지번주소');
+  const colCycle = idx('시장개설주기');
+  const colLat = idx('위도');
+  const colLon = idx('경도');
+  const colParking = idx('주차장보유여부');
+  const colDataDate = idx('데이터기준일자');
+
+  const markets = [];
+  const coordsByRegion = new Map();
+  let totalRows = 0;
+  let dailyCount = 0;
+  let skippedRows = 0;
+  let dataDate = '';
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.every((c) => !c || !c.trim())) continue;
+    totalRows++;
+    if (r.length !== header.length) {
+      skippedRows++;
+      continue;
+    }
+    const name = (r[colName] || '').trim();
+    const roadAddress = (r[colRoad] || '').trim();
+    const jibunAddress = (r[colJibun] || '').trim();
+    const cycle = (r[colCycle] || '').trim();
+    const rowDate = (r[colDataDate] || '').trim();
+    if (!dataDate && rowDate) dataDate = rowDate;
+
+    if (!name || (!roadAddress && !jibunAddress)) {
+      skippedRows++;
+      continue;
+    }
+
+    const region = addressToRegion(roadAddress) || addressToRegion(jibunAddress);
+    if (!region) {
+      skippedRows++;
+      continue;
+    }
+
+    const lat = colLat >= 0 ? parseFloat((r[colLat] || '').trim()) : NaN;
+    const lon = colLon >= 0 ? parseFloat((r[colLon] || '').trim()) : NaN;
+    const hasCoord =
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      lat >= 32 &&
+      lat <= 39.5 &&
+      lon >= 124 &&
+      lon <= 132;
+
+    if (hasCoord) {
+      if (!coordsByRegion.has(region)) coordsByRegion.set(region, { lats: [], lons: [] });
+      const bucket = coordsByRegion.get(region);
+      bucket.lats.push(lat);
+      bucket.lons.push(lon);
+    }
+
+    if (cycle === '매일') {
+      dailyCount++;
+      continue;
+    }
+    const slots = parseCycle(cycle);
+    if (!slots) {
+      skippedRows++;
+      continue;
+    }
+
+    const parkingRaw = (r[colParking] || '').trim().toUpperCase();
+    markets.push({
+      name,
+      region,
+      type: (r[colType] || '').trim(),
+      roadAddress,
+      jibunAddress,
+      address: roadAddress || jibunAddress,
+      cycle,
+      slots,
+      lat: hasCoord ? lat : null,
+      lon: hasCoord ? lon : null,
+      parking: parkingRaw === 'Y' ? 'Y' : parkingRaw === 'N' ? 'N' : '',
+      dataDate: rowDate,
+    });
+  }
+
+  const regionCenters = {};
+  for (const [region, bucket] of coordsByRegion.entries()) {
+    const medLat = median(bucket.lats);
+    const medLon = median(bucket.lons);
+    if (medLat !== null && medLon !== null) {
+      regionCenters[region] = {
+        lat: medLat,
+        lon: medLon,
+        count: bucket.lats.length,
+      };
+    }
+  }
+
+  return {
+    markets,
+    regionCenters,
+    stats: {
+      totalRows,
+      dailyCount,
+      periodicCount: markets.length,
+      skippedRows,
+      dataDate,
+    },
+  };
+}
+
+export function applyMarketFixes(markets, regionCenters, fixesCsvText) {
+  const outMarkets = markets.map((m) => ({ ...m }));
+  const outCenters = { ...(regionCenters || {}) };
+  const fixStats = { totalRows: 0, fixCount: 0, checkCount: 0, addCount: 0, dropCount: 0, addrCount: 0 };
+
+  if (!fixesCsvText || !String(fixesCsvText).trim()) {
+    return { markets: outMarkets, regionCenters: outCenters, fixStats };
+  }
+
+  const rows = parseCSV(fixesCsvText);
+  if (rows.length < 2) {
+    return { markets: outMarkets, regionCenters: outCenters, fixStats };
+  }
+
+  const header = rows[0].map((h) => h.trim());
+  const idx = (name) => header.indexOf(name);
+  const colRegion = idx('region');
+  const colMarket = idx('market');
+  const colAction = idx('action');
+  const colCycle = idx('cycle');
+  const colAddress = idx('address');
+  const colLat = idx('lat');
+  const colLon = idx('lon');
+  const colSource = idx('source');
+  const colNote = idx('note');
+
+  for (let i = 1; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.every((c) => !c || !c.trim())) continue;
+    fixStats.totalRows++;
+
+    const region = (r[colRegion] || '').trim();
+    const market = (r[colMarket] || '').trim();
+    const action = (r[colAction] || '').trim().toLowerCase();
+    const cycle = colCycle >= 0 ? (r[colCycle] || '').trim() : '';
+    const address = colAddress >= 0 ? (r[colAddress] || '').trim() : '';
+    const latRaw = colLat >= 0 ? (r[colLat] || '').trim() : '';
+    const lonRaw = colLon >= 0 ? (r[colLon] || '').trim() : '';
+    const source = colSource >= 0 ? (r[colSource] || '').trim() : '';
+    const note = colNote >= 0 ? (r[colNote] || '').trim() : '';
+
+    if (action === 'fix' || action === 'check' || action === 'drop' || action === 'addr') {
+      const matched = outMarkets.filter(
+        (m) => m.region === region && m.name === market
+      );
+      if (matched.length === 0) {
+        throw new Error(
+          `market_fixes.csv ${action} 대상이 원본 시장 자료에 없습니다: ${region} / ${market}`
+        );
+      }
+
+      if (action === 'drop') {
+        for (const m of matched) outMarkets.splice(outMarkets.indexOf(m), 1);
+        fixStats.dropCount++;
+      } else if (action === 'addr') {
+        if (!address) throw new Error(`market_fixes.csv addr 주소가 비었습니다: ${region} / ${market}`);
+        for (const m of matched) {
+          m.address = address;
+          m.roadAddress = address;
+        }
+        fixStats.addrCount++;
+      } else if (action === 'fix') {
+        const slots = parseCycle(cycle);
+        if (!slots) {
+          throw new Error(
+            `market_fixes.csv fix 주기 값이 올바르지 않습니다: ${region} / ${market} (${cycle})`
+          );
+        }
+        for (const m of matched) {
+          m.cycle = cycle;
+          m.slots = slots;
+          if (address) {
+            m.address = address;
+            m.roadAddress = address;
+          }
+          m.fixAction = 'fix';
+          m.fixSource = source;
+          m.fixNote = note;
+        }
+        fixStats.fixCount++;
+      } else {
+        let slots = null;
+        if (cycle) {
+          slots = parseCycle(cycle);
+          if (!slots) {
+            throw new Error(
+              `market_fixes.csv check 주기 값이 올바르지 않습니다: ${region} / ${market} (${cycle})`
+            );
+          }
+        }
+        for (const m of matched) {
+          if (slots) {
+            m.cycle = cycle;
+            m.slots = slots;
+          }
+          m.forceCheck = true;
+          m.forceCheckReason = note.includes('상설시장으로만')
+            ? '다른 안내에는 상설시장'
+            : '다른 안내로 확인 안 됨';
+          m.fixAction = 'check';
+          m.fixSource = source;
+          m.fixNote = note;
+        }
+        fixStats.checkCount++;
+      }
+    } else if (action === 'add') {
+      const slots = parseCycle(cycle);
+      if (!region || !market || !slots) {
+        throw new Error(
+          `market_fixes.csv add 항목이 올바르지 않습니다: ${region} / ${market} (${cycle})`
+        );
+      }
+      const lat = latRaw ? parseFloat(latRaw) : NaN;
+      const lon = lonRaw ? parseFloat(lonRaw) : NaN;
+      const hasCoord =
+        Number.isFinite(lat) &&
+        Number.isFinite(lon) &&
+        lat >= 32 &&
+        lat <= 39.5 &&
+        lon >= 124 &&
+        lon <= 132;
+
+      outMarkets.push({
+        name: market,
+        region,
+        type: '',
+        roadAddress: address,
+        jibunAddress: '',
+        address,
+        cycle,
+        slots,
+        lat: hasCoord ? lat : null,
+        lon: hasCoord ? lon : null,
+        parking: '',
+        dataDate: '',
+        forceCheck: false,
+        forceCheckReason: null,
+        fixAction: 'add',
+        fixSource: source,
+        fixNote: note,
+      });
+
+      if (hasCoord && !outCenters[region]) {
+        outCenters[region] = { lat, lon, count: 1 };
+      }
+      fixStats.addCount++;
+    } else {
+      throw new Error(
+        `market_fixes.csv 알 수 없는 action: ${action} (${region} / ${market})`
+      );
+    }
+  }
+
+  return { markets: outMarkets, regionCenters: outCenters, fixStats };
+}
+
+export function formatRegionDisplayName(region) {
+  const trimmed = String(region || '').trim();
+  if (!trimmed) return '';
+  const parts = trimmed.split(/\s+/);
+  if (parts.length === 1) {
+    if (trimmed === '광주') return '광주 (광역시)';
+    return trimmed;
+  }
+  const sido = parts[0];
+  const sigungu = parts[1];
+  if (sido === '제주' && sigungu === '제주시') return '제주시';
+  const base = sigungu.replace(/[시군]$/, '');
+  if (AMBIGUOUS_SHORT_NAMES.has(base) || METRO_SHORT_SET.has(sido)) {
+    return `${base} (${sido})`;
+  }
+  return base;
+}
+
+export function romanizeKorean(str) {
+  let out = '';
+  for (const ch of String(str || '')) {
+    const code = ch.charCodeAt(0);
+    if (code >= 0xac00 && code <= 0xd7a3) {
+      const idx = code - 0xac00;
+      const cho = Math.floor(idx / 588);
+      const jung = Math.floor((idx % 588) / 28);
+      const jong = idx % 28;
+      out += INITIALS[cho] + MEDIALS[jung] + FINALS[jong];
+    } else if (/[a-zA-Z0-9]/.test(ch)) {
+      out += ch.toLowerCase();
+    } else if (/[\s_-]/.test(ch)) {
+      out += '-';
+    }
+  }
+  return out.replace(/-+/g, '-').replace(/^-|-$/g, '');
+}
+
+export function slugifyRegion(region) {
+  const key = String(region || '').trim();
+  if (REGION_SLUGS[key]) return REGION_SLUGS[key];
+  const rom = romanizeKorean(key);
+  if (rom && /^[a-z0-9-]+$/.test(rom)) return rom;
+  let hash = 0;
+  for (let i = 0; i < key.length; i++) {
+    hash = (hash * 31 + key.charCodeAt(i)) >>> 0;
+  }
+  return `r-${hash.toString(36)}`;
+}
+
+// 앞에 보일 이름 세 개를 고른다. 「광안리」와 「광안리 해수욕장」처럼 한쪽이 다른 쪽을 품으면 하나만 쓴다.
+export function pickTopPlaces(list, limit = 3) {
+  const key = (p) => String(p.name || '').replace(/\s+/g, '');
+  const picked = [];
+  for (const p of list) {
+    if (picked.length >= limit) break;
+    const k = key(p);
+    if (picked.some((q) => key(q).includes(k) || k.includes(key(q)))) continue;
+    picked.push(p);
+  }
+  return picked;
+}
+
+const UNVERIFIED_NOTICE = '「확인 필요」 장은 가기 전에 현지에 확인하세요.';
+
+// 평소에도 보이는 안내라 상자 없이 한 줄로 둔다. 31일·명절 안내는 상자로 띄운다.
+export function isQuietNotice(notice) {
+  return notice === UNVERIFIED_NOTICE;
+}
+
+// 날짜 화면 위에 띄우는 안내. 서버 렌더(templates.mjs)와 화면(app.js)이 같이 쓴다.
+export function getDayNotice(dateStr, summary) {
+  const parsed = parseDateStr(dateStr);
+  const holiday = getHolidayInfo(dateStr);
+  if (holiday.isMajorHolidayNeedCheck && summary.checkCities.length > 0) {
+    return `${holiday.needCheckReason} 앞뒤는 휴장하거나 날을 옮길 수 있어 현지 확인이 필요합니다.`;
+  }
+  if (parsed && parsed.day === 31 && summary.checkCities.length > 0) {
+    return '31일은 1·6일장 개장 여부가 장마다 달라 현지 확인이 필요합니다.';
+  }
+  const hasUnverified = [...summary.openCities, ...summary.checkCities].some((item) =>
+    (item.checkMarkets || []).some((m) => m.forceCheck)
+  );
+  return hasUnverified
+    ? UNVERIFIED_NOTICE
+    : '';
+}
+
+export function formatDayPlacesSummary(places, dateStr = null) {
+  if (!Array.isArray(places) || places.length === 0) {
+    return {
+      text: '',
+      isFestivalOnly: false,
+      isOffSeason: false,
+      seasonLabel: null,
+      firstPlace: null,
+      activePlaces: [],
+    };
+  }
+
+  const collectSeasonLabels = (list) => {
+    const seen = new Set();
+    const labels = [];
+    for (const p of list) {
+      const info = getPlaceSeasonInfo(p, dateStr);
+      for (const lbl of info.seasonLabels) {
+        if (!seen.has(lbl)) {
+          seen.add(lbl);
+          labels.push(lbl);
+        }
+      }
+    }
+    return labels;
+  };
+
+  const nonFestival = places.filter((p) => p.kind !== '축제');
+  if (nonFestival.length > 0) {
+    const inSeasonList = dateStr
+      ? nonFestival.filter((p) => getPlaceSeasonInfo(p, dateStr).inSeason)
+      : nonFestival;
+
+    if (inSeasonList.length > 0) {
+      const specific = inSeasonList.filter((p) => p.kind !== '도시');
+      const sourceList = specific.length > 0 ? specific : inSeasonList;
+      const topPlaces = pickTopPlaces(sourceList);
+      const topNames = topPlaces.map((p) => p.name);
+      const extra = pickTopPlaces(sourceList, Infinity).length - topNames.length;
+      const suffix = extra > 0 ? ` 외 ${extra}곳` : '';
+      return {
+        text: `AI 추천: ${topNames.join(', ')}${suffix}`,
+        isFestivalOnly: false,
+        isOffSeason: false,
+        seasonLabel: null,
+        firstPlace: topPlaces[0] || null,
+        activePlaces: inSeasonList,
+      };
+    }
+
+    const specific = nonFestival.filter((p) => p.kind !== '도시');
+    const sourceList = specific.length > 0 ? specific : nonFestival;
+    const topPlaces = pickTopPlaces(sourceList);
+    const topNames = topPlaces.map((p) => p.name);
+    const extra = pickTopPlaces(sourceList, Infinity).length - topNames.length;
+    const suffix = extra > 0 ? ` 외 ${extra}곳` : '';
+    const labels = collectSeasonLabels(topPlaces.length > 0 ? topPlaces : sourceList);
+    const seasonLabel = labels.length > 0 ? labels.join('·') : null;
+    const seasonSuffix = seasonLabel ? ` (${seasonLabel})` : '';
+    return {
+      text: `AI 추천: ${topNames.join(', ')}${suffix}${seasonSuffix}`,
+      isFestivalOnly: false,
+      isOffSeason: true,
+      seasonLabel,
+      firstPlace: topPlaces[0] || null,
+      activePlaces: [],
+    };
+  }
+
+  const inSeasonFest = dateStr
+    ? places.filter((p) => getPlaceSeasonInfo(p, dateStr).inSeason)
+    : places;
+
+  if (inSeasonFest.length > 0) {
+    const topPlaces = pickTopPlaces(inSeasonFest);
+    const topNames = topPlaces.map((p) => p.name);
+    const extra = pickTopPlaces(inSeasonFest, Infinity).length - topNames.length;
+    const suffix = extra > 0 ? ` 외 ${extra}곳` : '';
+    return {
+      text: `AI 추천: ${topNames.join(', ')}${suffix} (축제 기간 확인)`,
+      isFestivalOnly: true,
+      isOffSeason: false,
+      seasonLabel: null,
+      firstPlace: topPlaces[0] || null,
+      activePlaces: inSeasonFest,
+    };
+  }
+
+  const topPlaces = pickTopPlaces(places);
+  const topNames = topPlaces.map((p) => p.name);
+  const extra = pickTopPlaces(places, Infinity).length - topNames.length;
+  const suffix = extra > 0 ? ` 외 ${extra}곳` : '';
+  const labels = collectSeasonLabels(topPlaces.length > 0 ? topPlaces : places);
+  const seasonLabel = labels.length > 0 ? labels.join('·') : null;
+  const seasonSuffix = seasonLabel ? ` (${seasonLabel})` : '';
+  return {
+    text: `AI 추천: ${topNames.join(', ')}${suffix}${seasonSuffix} (축제 기간 확인)`,
+    isFestivalOnly: true,
+    isOffSeason: true,
+    seasonLabel,
+    firstPlace: topPlaces[0] || null,
+    activePlaces: [],
+  };
+}
+
+export function formatFindingShort({ marketTalk }) {
+  if (!marketTalk) return '';
+  const marketAnswers = Number(marketTalk.market_answers) || 0;
+  const otherAnswers = Number(marketTalk.other_answers) || 0;
+  const marketSays = Number(marketTalk.market_says) || 0;
+  const otherSays = Number(marketTalk.other_says) || 0;
+  const totalAnswers = marketAnswers + otherAnswers;
+  const totalSays = marketSays + otherSays;
+  if (totalSays === 0) {
+    return `AI 답 ${totalAnswers}개 중 장날을 알려 준 답은 0개였습니다.`;
+  }
+  return `AI 답 ${totalAnswers}개 중 장날을 알려 준 답은 ${totalSays}개뿐이었습니다.`;
+}
+
+export function formatMarketTalk({ modelsCount, questionsCount, marketTalk, weekStart }) {
+  if (!marketTalk) return '';
+  const marketAnswers = Number(marketTalk.market_answers) || 0;
+  const otherAnswers = Number(marketTalk.other_answers) || 0;
+  const marketSays = Number(marketTalk.market_says) || 0;
+  const otherSays = Number(marketTalk.other_says) || 0;
+  const totalAnswers = marketAnswers + otherAnswers;
+  const totalSays = marketSays + otherSays;
+  const weekLabel = formatKoreanWeek(weekStart);
+  const prefix = `AI ${modelsCount}곳에 국내 여행 질문 ${questionsCount}개를 물은 답 ${totalAnswers}개 가운데`;
+
+  if (totalSays === 0) {
+    return `${prefix} 장날을 알려 준 답은 0개였습니다. (${weekLabel})`;
+  }
+  if (otherSays === 0) {
+    if (marketSays === 1) {
+      return `${prefix} 장날을 알려 준 답은 1개, 전통시장을 물었을 때였습니다. (${weekLabel})`;
+    }
+    if (marketSays === 2) {
+      return `${prefix} 장날을 알려 준 답은 2개, 둘 다 전통시장을 물었을 때였습니다. (${weekLabel})`;
+    }
+    return `${prefix} 장날을 알려 준 답은 ${marketSays}개, 모두 전통시장을 물었을 때였습니다. (${weekLabel})`;
+  }
+  if (marketSays === 0) {
+    return `${prefix} 장날을 알려 준 답은 ${otherSays}개, 모두 다른 여행 질문에서 나왔습니다. (${weekLabel})`;
+  }
+  return `${prefix} 장날을 알려 준 답은 ${totalSays}개(전통시장 질문 ${marketSays}개, 다른 질문 ${otherSays}개)였습니다. (${weekLabel})`;
+}
+
+function computePlacesCounts(places) {
+  const modelSet = new Set();
+  const questionSet = new Set();
+  for (const p of places || []) {
+    for (const m of p.mentions || []) {
+      const q = m && (m.q || m.question);
+      if (q) questionSet.add(q);
+      const mods = (m && (m.m || m.models)) || [];
+      for (const mod of mods) {
+        if (mod !== null && mod !== undefined && mod !== '') {
+          modelSet.add(mod);
+        }
+      }
+    }
+  }
+  return { modelCount: modelSet.size, questionCount: questionSet.size };
+}
+
+function compareDayCityItems(a, b) {
+  if (a.isOffSeason !== b.isOffSeason) return a.isOffSeason ? 1 : -1;
+  if (b.inSeasonModelCount !== a.inSeasonModelCount) {
+    return b.inSeasonModelCount - a.inSeasonModelCount;
+  }
+  if (b.inSeasonQuestionCount !== a.inSeasonQuestionCount) {
+    return b.inSeasonQuestionCount - a.inSeasonQuestionCount;
+  }
+  return (a.city.displayName || a.city.region).localeCompare(
+    b.city.displayName || b.city.region,
+    'ko'
+  );
+}
+
+export function getDayCitiesSummary(cities, dateStr, areaId = 'all') {
+  const openCities = [];
+  const checkCities = [];
+  const filterArea = areaId && areaId !== 'all' ? areaId : null;
+
+  for (const city of cities) {
+    if (filterArea) {
+      const cityArea = city.area || regionToArea(city.region);
+      if (cityArea !== filterArea) continue;
+    }
+
+    const openMarkets = [];
+    const checkMarkets = [];
+    let checkReason = null;
+
+    for (const m of city.markets || []) {
+      const res = getMarketStatusOnDate(m, dateStr);
+      if (res.status === 'open') {
+        openMarkets.push(m);
+      } else if (res.status === 'needs_check') {
+        checkMarkets.push(m);
+        if (!checkReason && res.reason) checkReason = res.reason;
+      }
+    }
+
+    if (openMarkets.length === 0 && checkMarkets.length === 0) continue;
+
+    const placesSummary = formatDayPlacesSummary(city.places || [], dateStr);
+    const activeCounts = computePlacesCounts(placesSummary.activePlaces);
+    const hasMentionsData = (city.places || []).some(
+      (p) => Array.isArray(p.mentions) && p.mentions.length > 0
+    );
+    const inSeasonModelCount = placesSummary.isOffSeason
+      ? 0
+      : hasMentionsData
+        ? activeCounts.modelCount
+        : city.modelCount || 0;
+    const inSeasonQuestionCount = placesSummary.isOffSeason
+      ? 0
+      : hasMentionsData
+        ? activeCounts.questionCount
+        : city.questionCount || 0;
+    const displayModelCount =
+      inSeasonModelCount > 0 ? inSeasonModelCount : city.modelCount || 0;
+    const firstPlace =
+      placesSummary.firstPlace ||
+      (Array.isArray(city.places) && city.places.length > 0 ? city.places[0] : null);
+
+    if (openMarkets.length > 0) {
+      openCities.push({
+        city,
+        markets: openMarkets,
+        checkMarkets,
+        status: 'open',
+        reason: null,
+        placesSummary,
+        inSeasonModelCount,
+        inSeasonQuestionCount,
+        displayModelCount,
+        isOffSeason: placesSummary.isOffSeason,
+        firstPlace,
+      });
+    } else {
+      checkCities.push({
+        city,
+        markets: checkMarkets,
+        checkMarkets,
+        status: 'needs_check',
+        reason: checkReason,
+        placesSummary,
+        inSeasonModelCount,
+        inSeasonQuestionCount,
+        displayModelCount,
+        isOffSeason: placesSummary.isOffSeason,
+        firstPlace,
+      });
+    }
+  }
+
+  openCities.sort(compareDayCityItems);
+  checkCities.sort(compareDayCityItems);
+
+  return { openCities, checkCities };
+}
+
+export function getNextAreaMarketDay(cities, areaId, fromDateStr, maxLookahead = 40) {
+  if (!cities || cities.length === 0) return null;
+  let fallbackCheck = null;
+  for (let offset = 1; offset <= maxLookahead; offset++) {
+    const dateStr = addDays(fromDateStr, offset);
+    const summary = getDayCitiesSummary(cities, dateStr, areaId);
+    if (summary.openCities.length > 0) {
+      return {
+        dateStr,
+        offsetDays: offset,
+        cities: summary.openCities.map((item) => item.city),
+        status: 'open',
+      };
+    }
+    if (!fallbackCheck && summary.checkCities.length > 0) {
+      fallbackCheck = {
+        dateStr,
+        offsetDays: offset,
+        cities: summary.checkCities.map((item) => item.city),
+        status: 'needs_check',
+      };
+    }
+  }
+  return fallbackCheck;
+}
+
+export function getNextMarketDay(markets, fromDateStr, maxLookahead = 40) {
+  if (!markets || markets.length === 0) return null;
+  for (let offset = 0; offset <= maxLookahead; offset++) {
+    const dateStr = addDays(fromDateStr, offset);
+    const openMarkets = markets.filter(
+      (m) => getMarketStatusOnDate(m, dateStr).status === 'open'
+    );
+    if (openMarkets.length > 0) {
+      return { dateStr, offsetDays: offset, markets: openMarkets };
+    }
+  }
+  return null;
+}
+
+export function getNearestMarketRegions(regionObj, allRegions, limit = 3) {
+  if (!regionObj || !regionObj.center || !Array.isArray(allRegions)) return [];
+  const candidates = [];
+  for (const r of allRegions) {
+    if (!r || r.region === regionObj.region) continue;
+    if (!r.markets || r.markets.length === 0) continue;
+    if (!r.center) continue;
+    const distanceKm = haversineKm(regionObj.center, r.center);
+    if (Number.isFinite(distanceKm)) {
+      candidates.push({ region: r, distanceKm });
+    }
+  }
+  candidates.sort((a, b) => {
+    if (a.distanceKm !== b.distanceKm) return a.distanceKm - b.distanceKm;
+    return (a.region.displayName || a.region.region).localeCompare(
+      b.region.displayName || b.region.region,
+      'ko'
+    );
+  });
+  return candidates.slice(0, limit);
+}
+
+export function getTenDayStrip(markets) {
+  const strip = [];
+  for (let slot = 1; slot <= 10; slot++) {
+    const matched = (markets || []).filter((m) => {
+      const slots = m.slots || parseCycle(m.cycle) || [];
+      return slots.includes(slot);
+    });
+    const daysText =
+      slot === 1
+        ? '1·11·21일'
+        : slot === 10
+          ? '10·20·30일'
+          : `${slot}·${slot + 10}·${slot + 20}일`;
+    strip.push({
+      slot,
+      daysText,
+      note: slot === 1 ? '31일 확인 필요' : null,
+      markets: matched,
+    });
+  }
+  return strip;
+}
+
+export function formatKoreanWeek(weekStartStr) {
+  const p = parseDateStr(weekStartStr);
+  if (!p) return weekStartStr || '';
+  return `${p.year}년 ${p.month}월 ${p.day}일 주`;
+}
+
+export function formatKoreanDate(dateStr) {
+  const p = parseDateStr(dateStr);
+  if (!p) return dateStr || '';
+  const wd = getWeekdayInfo(dateStr);
+  return `${p.year}년 ${p.month}월 ${p.day}일 (${wd.short})`;
+}
+
+// 좌표가 있으면 카카오맵 핀 링크(이름으로 검색되지 않는 장도 자리가 바로 나온다), 없으면 카카오맵 주소 검색
+export function buildMapUrl(regionName, market) {
+  // 「영주공설시장(영주장)」처럼 괄호가 붙은 이름은 지도에서 검색되지 않아 괄호를 뺀다. 쉼표는 링크 구분자라 뺀다
+  const name =
+    market.name.replace(/\s*\([^)]*\)\s*/g, ' ').replace(/,/g, ' ').trim() || market.name;
+  if (Number.isFinite(market.lat) && Number.isFinite(market.lon)) {
+    return `https://map.kakao.com/link/map/${encodeURIComponent(name)},${market.lat},${market.lon}`;
+  }
+  const q = market.address || `${regionName} ${name}`;
+  return `https://map.kakao.com/link/search/${encodeURIComponent(q)}`;
+}
+
+function escapeICS(str) {
+  return String(str || '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
+}
+
+export function buildCityICS(city, fromDateStr, horizonDays = 30) {
+  const label = city.displayName || city.name || city.region;
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//GaneunNariJangnal//KR',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeICS(`${label} 오일장 달력`)}`,
+  ];
+
+  const stamp = `${fromDateStr.replace(/-/g, '')}T000000Z`;
+  for (let offset = 0; offset < horizonDays; offset++) {
+    const dateStr = addDays(fromDateStr, offset);
+    const openMarkets = (city.markets || []).filter(
+      (m) => getMarketStatusOnDate(m, dateStr).status === 'open'
+    );
+    if (openMarkets.length === 0) continue;
+
+    const dtStart = dateStr.replace(/-/g, '');
+    const dtEnd = addDays(dateStr, 1).replace(/-/g, '');
+    const names = openMarkets.map((m) => m.name).join(', ');
+    const locations = openMarkets.map((m) => `${m.name}(${m.address})`).join(' / ');
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:jangnal-${city.slug}-${dtStart}@ganeunnari`);
+    lines.push(`DTSTAMP:${stamp}`);
+    lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
+    lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+    lines.push(`SUMMARY:${escapeICS(`${label} 장날: ${names}`)}`);
+    lines.push(`LOCATION:${escapeICS(locations)}`);
+    lines.push(
+      `DESCRIPTION:${escapeICS(`${label} 오일장(${names}). 자료: 전국전통시장표준데이터, 시·군 안내. 31일 및 명절 연휴는 현지 개장 여부 확인 필요.`)}`
+    );
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
+}

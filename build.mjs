@@ -1,0 +1,611 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  addDays,
+  applyMarketFixes,
+  buildDateRange,
+  formatFindingShort,
+  formatMarketTalk,
+  formatRegionDisplayName,
+  getTodayKST,
+  normalizeBasePath,
+  normalizeSiteUrl,
+  parseCSV,
+  parseMarketsCSV,
+  regionToArea,
+  slugifyRegion,
+} from './src/jangnal.mjs';
+import {
+  renderCityPage,
+  renderDayPage,
+  renderNotFoundPage,
+} from './src/templates.mjs';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const EXPECTED_WOFF2_FONTS = [
+  'Hahmlet.woff2',
+  'JangnalSans-Regular.woff2',
+  'JangnalSans-SemiBold.woff2',
+];
+
+export function loadDataset({
+  weekJsonPath = path.join(__dirname, 'data/genrank/week.json'),
+  placesCsvPath = path.join(__dirname, 'data/places.csv'),
+  marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
+  marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+} = {}) {
+  const week = JSON.parse(fs.readFileSync(weekJsonPath, 'utf8'));
+  const weekStart = week.week_start || '';
+  const sourceUrl = 'https://www.genrank.com/ko-kr/';
+  const models = Array.isArray(week.models) ? week.models : [];
+  const modelsCount = models.length;
+  const modelIndexById = new Map(models.map((m, i) => [m.id, i]));
+  const questions = Array.isArray(week.questions) ? week.questions : [];
+  const questionsBySlug = new Map(questions.map((q) => [q.slug, q]));
+  const weekPlacesByName = new Map(
+    (Array.isArray(week.places) ? week.places : []).map((p) => [p.name, p])
+  );
+  const marketTalk = week.market_talk || null;
+  const marketTalkText = formatMarketTalk({
+    modelsCount,
+    questionsCount: questions.length,
+    marketTalk,
+    weekStart,
+  });
+  const findingShortText = formatFindingShort({ marketTalk });
+  const hasDraftNote = Boolean(week._note && String(week._note).trim());
+
+  // 1) places.csv 파싱 및 week.json 결합 (열쇠: region)
+  const placesRows = parseCSV(fs.readFileSync(placesCsvPath, 'utf8'));
+  const placesHeader = (placesRows[0] || []).map((h) => h.trim());
+  const colPName = placesHeader.indexOf('name');
+  const colPRegion = placesHeader.indexOf('region');
+  const colPKind = placesHeader.indexOf('kind');
+  const colPNote = placesHeader.indexOf('note');
+  const colPSource = placesHeader.indexOf('source');
+
+  const regionMap = new Map();
+  let placesTotalRows = 0;
+  let placesSkippedRows = 0;
+  let placesUnmatchedRows = 0;
+
+  for (let i = 1; i < placesRows.length; i++) {
+    const r = placesRows[i];
+    if (r.every((c) => !c || !c.trim())) continue;
+    placesTotalRows++;
+    if (r.length < 3) {
+      placesSkippedRows++;
+      continue;
+    }
+    const name = (r[colPName] || '').trim();
+    const region = (r[colPRegion] || '').trim();
+    const kind = (r[colPKind] || '').trim();
+    const note = colPNote >= 0 ? (r[colPNote] || '').trim() : '';
+    const source = colPSource >= 0 ? (r[colPSource] || '').trim() : '';
+
+    if (!name || !region) {
+      placesSkippedRows++;
+      continue;
+    }
+
+    const wp = weekPlacesByName.get(name);
+    if (!wp) {
+      placesUnmatchedRows++;
+      continue;
+    }
+
+    const placeModels = new Set();
+    const placeQuestions = new Set();
+    const placeMentions = [];
+    let mentionCount = 0;
+
+    for (const m of wp.mentions || []) {
+      if (!m || !m.question) continue;
+      placeQuestions.add(m.question);
+      const modelIndices = [];
+      for (const mod of m.models || []) {
+        if (!mod) continue;
+        placeModels.add(mod);
+        mentionCount++;
+        modelIndices.push(modelIndexById.has(mod) ? modelIndexById.get(mod) : mod);
+      }
+      placeMentions.push({ q: m.question, m: modelIndices });
+    }
+
+    if (!regionMap.has(region)) {
+      regionMap.set(region, {
+        placesByName: new Map(),
+        regionModels: new Set(),
+        regionQuestions: new Map(),
+      });
+    }
+    const agg = regionMap.get(region);
+
+    if (!agg.placesByName.has(name)) {
+      agg.placesByName.set(name, {
+        name,
+        slug: wp.slug || name,
+        kind,
+        note,
+        source,
+        modelCount: placeModels.size,
+        questionCount: placeQuestions.size,
+        mentionCount,
+        mentions: placeMentions,
+      });
+    }
+
+    for (const mod of placeModels) agg.regionModels.add(mod);
+
+    for (const m of wp.mentions || []) {
+      if (!m || !m.question) continue;
+      const qSlug = m.question;
+      const qMeta = questionsBySlug.get(qSlug);
+      if (!agg.regionQuestions.has(qSlug)) {
+        agg.regionQuestions.set(qSlug, {
+          slug: qSlug,
+          text: (qMeta && qMeta.text) || qSlug,
+          models: new Set(),
+          placeNames: new Set(),
+        });
+      }
+      const qEntry = agg.regionQuestions.get(qSlug);
+      qEntry.placeNames.add(name);
+      for (const mod of m.models || []) {
+        if (mod) qEntry.models.add(mod);
+      }
+    }
+  }
+
+  // 2) 시장 CSV 파싱 (CP949) 및 바로잡기 표 덮기 + 지역 열쇠(region)로 결합
+  const csvBuf = fs.readFileSync(marketCsvPath);
+  const csvText = new TextDecoder('euc-kr').decode(csvBuf);
+  const parsedCsv = parseMarketsCSV(csvText);
+  const fixesCsvText =
+    marketFixesCsvPath && fs.existsSync(marketFixesCsvPath)
+      ? fs.readFileSync(marketFixesCsvPath, 'utf8')
+      : '';
+  const { markets, regionCenters, fixStats } = applyMarketFixes(
+    parsedCsv.markets,
+    parsedCsv.regionCenters,
+    fixesCsvText
+  );
+  const stats = parsedCsv.stats;
+
+  const marketsByRegion = new Map();
+  for (const m of markets) {
+    if (!marketsByRegion.has(m.region)) marketsByRegion.set(m.region, []);
+    marketsByRegion.get(m.region).push(m);
+  }
+
+  // 3) 지역 단위 목록 생성, 고유 ASCII slug 보장 및 정렬
+  const usedSlugs = new Set();
+  const cities = [];
+
+  for (const [region, agg] of regionMap.entries()) {
+    let slug = slugifyRegion(region);
+    if (usedSlugs.has(slug)) {
+      let suffix = 2;
+      while (usedSlugs.has(`${slug}-${suffix}`)) suffix++;
+      slug = `${slug}-${suffix}`;
+    }
+    usedSlugs.add(slug);
+
+    const displayName = formatRegionDisplayName(region);
+    const regionPlaces = Array.from(agg.placesByName.values()).sort((a, b) => {
+      if (b.mentionCount !== a.mentionCount) return b.mentionCount - a.mentionCount;
+      if (b.modelCount !== a.modelCount) return b.modelCount - a.modelCount;
+      if (b.questionCount !== a.questionCount) return b.questionCount - a.questionCount;
+      return a.name.localeCompare(b.name, 'ko');
+    });
+
+    const regionQuestions = Array.from(agg.regionQuestions.values())
+      .map((q) => ({
+        slug: q.slug,
+        text: q.text,
+        modelCount: q.models.size,
+        placeCount: q.placeNames.size,
+      }))
+      .sort((a, b) => {
+        if (b.modelCount !== a.modelCount) return b.modelCount - a.modelCount;
+        if (b.placeCount !== a.placeCount) return b.placeCount - a.placeCount;
+        return a.text.localeCompare(b.text, 'ko');
+      });
+
+    const regionMarkets = (marketsByRegion.get(region) || [])
+      .slice()
+      .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+
+    cities.push({
+      region,
+      area: regionToArea(region),
+      name: region,
+      displayName,
+      slug,
+      modelCount: agg.regionModels.size,
+      questionCount: regionQuestions.length,
+      places: regionPlaces,
+      questions: regionQuestions,
+      markets: regionMarkets,
+      center: regionCenters[region] || null,
+    });
+  }
+
+  // 정렬: 말한 AI 수 -> 나온 질문 수 -> 이름
+  cities.sort((a, b) => {
+    if (b.modelCount !== a.modelCount) return b.modelCount - a.modelCount;
+    if (b.questionCount !== a.questionCount) return b.questionCount - a.questionCount;
+    return a.displayName.localeCompare(b.displayName, 'ko');
+  });
+
+  return {
+    sourceUrl,
+    weekStart,
+    models,
+    modelsCount,
+    questions,
+    questionsCount: questions.length,
+    marketTalk,
+    marketTalkText,
+    findingShortText,
+    hasDraftNote,
+    dataDate: stats.dataDate || '2026-11-09',
+    csvStats: stats,
+    fixStats,
+    placesStats: {
+      totalRows: placesTotalRows,
+      skippedRows: placesSkippedRows,
+      unmatchedRows: placesUnmatchedRows,
+    },
+    cities,
+  };
+}
+
+function buildBrowserJangnalBundle(srcPath) {
+  const source = fs.readFileSync(srcPath, 'utf8');
+  const exportNames = [];
+  const stripped = source.replace(/^export\s+function\s+(\w+)/gm, (_, fnName) => {
+    exportNames.push(fnName);
+    return `function ${fnName}`;
+  });
+  return `// Auto-generated from src/jangnal.mjs by build.mjs
+(function (global) {
+${stripped}
+  global.Jangnal = {
+    ${exportNames.join(',\n    ')}
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+`;
+}
+
+function writeFileEnsuringDir(filePath, content) {
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, content, 'utf8');
+}
+
+function buildSitemapXml({ siteUrl, basePath, dates, cities }) {
+  const origin = `${siteUrl}${basePath}`;
+  const urls = [
+    `${origin}/`,
+    ...dates.map((d) => `${origin}/d/${d}/`),
+    ...cities.map((c) => `${origin}/city/${c.slug}/`),
+  ];
+  const entries = urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n');
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${entries}
+</urlset>
+`;
+}
+
+function buildRobotsTxt({ siteUrl, basePath }) {
+  return `User-agent: *
+Allow: /
+Sitemap: ${siteUrl}${basePath}/sitemap.xml
+`;
+}
+
+export function generateSiteFiles({
+  weekJsonPath = path.join(__dirname, 'data/genrank/week.json'),
+  placesCsvPath = path.join(__dirname, 'data/places.csv'),
+  marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
+  marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+  todayStr = process.env.BUILD_DATE || getTodayKST(),
+  pastDays = 30,
+  futureDays = 60,
+  minDate = '2026-12-25',
+  basePath: rawBasePath = process.env.BASE_PATH || '',
+  siteUrl: rawSiteUrl = process.env.SITE_URL || 'http://localhost:8080',
+  ogDir = path.join(__dirname, 'og'),
+} = {}) {
+  const basePath = normalizeBasePath(rawBasePath);
+  const siteUrl = normalizeSiteUrl(rawSiteUrl);
+  const dataset = loadDataset({
+    weekJsonPath,
+    placesCsvPath,
+    marketCsvPath,
+    marketFixesCsvPath,
+  });
+
+  const { dates, startDate, endDate } = buildDateRange(todayStr, {
+    pastDays,
+    futureDays,
+    minDate,
+  });
+
+  const files = new Map();
+
+  // 1) CSS (글꼴 주소에 BASE_PATH 반영) 및 JS 자산
+  const cssRaw = fs.readFileSync(path.join(__dirname, 'src/style.css'), 'utf8');
+  const cssBuilt = cssRaw.replace(/url\((['"]?)\/fonts\//g, `url($1${basePath}/fonts/`);
+  files.set('style.css', cssBuilt);
+
+  files.set('favicon.svg', fs.readFileSync(path.join(__dirname, 'src/favicon.svg'), 'utf8'));
+  files.set('app.js', fs.readFileSync(path.join(__dirname, 'src/app.js'), 'utf8'));
+  files.set(
+    'jangnal.js',
+    buildBrowserJangnalBundle(path.join(__dirname, 'src/jangnal.mjs'))
+  );
+
+  const clientData = {
+    sourceUrl: dataset.sourceUrl,
+    weekStart: dataset.weekStart,
+    modelsCount: dataset.modelsCount,
+    dataDate: dataset.dataDate,
+    hasDraftNote: dataset.hasDraftNote,
+    cities: dataset.cities.map((c) => ({
+      region: c.region,
+      area: c.area,
+      displayName: c.displayName,
+      slug: c.slug,
+      modelCount: c.modelCount,
+      questionCount: c.questionCount,
+      places: c.places.map((p) => ({
+        name: p.name,
+        slug: p.slug,
+        kind: p.kind,
+        mentions: p.mentions,
+      })),
+      markets: c.markets.map((m) => {
+        const entry = {
+          name: m.name,
+          cycle: m.cycle,
+          slots: m.slots,
+          address: m.address,
+          parking: m.parking,
+        };
+        if (m.forceCheck) {
+          entry.forceCheck = true;
+          entry.forceCheckReason = m.forceCheckReason || '다른 안내로 확인 안 됨';
+        }
+        return entry;
+      }),
+    })),
+  };
+  files.set('data.js', `window.__JANGNAL_DATA__ = ${JSON.stringify(clientData)};\n`);
+
+  // 2) 첫 화면 (오늘 KST)
+  files.set(
+    'index.html',
+    renderDayPage({
+      dateStr: todayStr,
+      cities: dataset.cities,
+      modelsCount: dataset.modelsCount,
+      weekStart: dataset.weekStart,
+      sourceUrl: dataset.sourceUrl,
+      dataDate: dataset.dataDate,
+      hasDraftNote: dataset.hasDraftNote,
+      basePath,
+      siteUrl,
+      startDate,
+      endDate,
+      isHome: true,
+      marketTalk: dataset.marketTalk,
+      marketTalkText: dataset.marketTalkText,
+      findingShortText: dataset.findingShortText,
+    })
+  );
+
+  // 3) 날짜별 정적 HTML (30일 전~60일 뒤, 2026-12-25 이후)
+  for (const dateStr of dates) {
+    files.set(
+      `d/${dateStr}/index.html`,
+      renderDayPage({
+        dateStr,
+        cities: dataset.cities,
+        modelsCount: dataset.modelsCount,
+        weekStart: dataset.weekStart,
+        sourceUrl: dataset.sourceUrl,
+        dataDate: dataset.dataDate,
+        hasDraftNote: dataset.hasDraftNote,
+        basePath,
+        siteUrl,
+        startDate,
+        endDate,
+        isHome: false,
+        marketTalk: dataset.marketTalk,
+        marketTalkText: dataset.marketTalkText,
+        findingShortText: dataset.findingShortText,
+      })
+    );
+  }
+
+  // 4) 지역별 정적 HTML
+  for (const city of dataset.cities) {
+    const hasCityOgImage =
+      fs.existsSync(path.join(ogDir, `${city.slug}.png`)) ||
+      fs.existsSync(path.join(__dirname, 'dist', 'og', `${city.slug}.png`));
+    files.set(
+      `city/${city.slug}/index.html`,
+      renderCityPage({
+        city,
+        cities: dataset.cities,
+        todayStr,
+        modelsCount: dataset.modelsCount,
+        weekStart: dataset.weekStart,
+        sourceUrl: dataset.sourceUrl,
+        dataDate: dataset.dataDate,
+        hasDraftNote: dataset.hasDraftNote,
+        basePath,
+        siteUrl,
+        startDate,
+        endDate,
+        hasCityOgImage,
+      })
+    );
+  }
+
+  // 5) 404.html, sitemap.xml, robots.txt
+  files.set(
+    '404.html',
+    renderNotFoundPage({
+      weekStart: dataset.weekStart,
+      sourceUrl: dataset.sourceUrl,
+      dataDate: dataset.dataDate,
+      hasDraftNote: dataset.hasDraftNote,
+      basePath,
+      siteUrl,
+    })
+  );
+  files.set(
+    'sitemap.xml',
+    buildSitemapXml({ siteUrl, basePath, dates, cities: dataset.cities })
+  );
+  files.set('robots.txt', buildRobotsTxt({ siteUrl, basePath }));
+
+  return {
+    files,
+    dataset,
+    dates,
+    startDate,
+    endDate,
+    basePath,
+    siteUrl,
+  };
+}
+
+export function buildSite({
+  outDir = path.join(__dirname, 'dist'),
+  weekJsonPath = path.join(__dirname, 'data/genrank/week.json'),
+  placesCsvPath = path.join(__dirname, 'data/places.csv'),
+  marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
+  marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+  todayStr = process.env.BUILD_DATE || getTodayKST(),
+  pastDays = 30,
+  futureDays = 60,
+  minDate = '2026-12-25',
+  basePath = process.env.BASE_PATH || '',
+  siteUrl = process.env.SITE_URL || 'http://localhost:8080',
+  fontsSrcDir = path.join(__dirname, 'fonts'),
+  ogSrcDir = path.join(__dirname, 'og'),
+} = {}) {
+  const generated = generateSiteFiles({
+    weekJsonPath,
+    placesCsvPath,
+    marketCsvPath,
+    marketFixesCsvPath,
+    todayStr,
+    pastDays,
+    futureDays,
+    minDate,
+    basePath,
+    siteUrl,
+    ogDir: ogSrcDir,
+  });
+
+  // 앞서 만든 dist를 비우고 새로 쓴다 (지난 판의 글꼴·날짜 쪽이 남지 않게)
+  if (fs.existsSync(path.join(outDir, 'index.html'))) fs.rmSync(outDir, { recursive: true, force: true });
+  fs.mkdirSync(outDir, { recursive: true });
+
+  // 1) 정적 HTML·CSS·JS·XML·TXT 출력
+  for (const [relPath, content] of generated.files.entries()) {
+    writeFileEnsuringDir(path.join(outDir, relPath), content);
+  }
+
+  // 2) 글꼴 복사 (fonts/*.woff2 없으면 경고만 찍고 계속)
+  const missingFonts = [];
+  let copiedFontsCount = 0;
+  if (!fs.existsSync(fontsSrcDir)) {
+    for (const f of EXPECTED_WOFF2_FONTS) missingFonts.push(f);
+    console.warn(
+      `[경고] 글꼴 폴더가 없습니다(${fontsSrcDir}). 필요한 파일: ${EXPECTED_WOFF2_FONTS.join(', ')}`
+    );
+  } else {
+    const fontsOutDir = path.join(outDir, 'fonts');
+    fs.mkdirSync(fontsOutDir, { recursive: true });
+    for (const expected of EXPECTED_WOFF2_FONTS) {
+      const srcFile = path.join(fontsSrcDir, expected);
+      if (!fs.existsSync(srcFile)) {
+        missingFonts.push(expected);
+        console.warn(`[경고] 글꼴 파일이 없습니다: ${srcFile}`);
+      }
+    }
+    const fontFiles = fs
+      .readdirSync(fontsSrcDir)
+      .filter((f) => /\.woff2$/i.test(f));
+    for (const f of fontFiles) {
+      fs.copyFileSync(path.join(fontsSrcDir, f), path.join(fontsOutDir, f));
+      copiedFontsCount++;
+    }
+  }
+
+  // 3) og 이미지가 있으면 복사
+  let copiedOgCount = 0;
+  if (fs.existsSync(ogSrcDir)) {
+    const ogOutDir = path.join(outDir, 'og');
+    fs.mkdirSync(ogOutDir, { recursive: true });
+    const ogFiles = fs.readdirSync(ogSrcDir).filter((f) => /\.png$/i.test(f));
+    for (const f of ogFiles) {
+      fs.copyFileSync(path.join(ogSrcDir, f), path.join(ogOutDir, f));
+      copiedOgCount++;
+    }
+  }
+
+  const withMarketCount = generated.dataset.cities.filter((c) => c.markets.length > 0).length;
+  const withoutMarketCount = generated.dataset.cities.length - withMarketCount;
+  const htmlPagesCount = Array.from(generated.files.keys()).filter((k) =>
+    k.endsWith('.html')
+  ).length;
+
+  return {
+    todayStr,
+    startDate: generated.startDate,
+    endDate: generated.endDate,
+    basePath: generated.basePath,
+    siteUrl: generated.siteUrl,
+    daysCount: generated.dates.length,
+    citiesCount: generated.dataset.cities.length,
+    withMarketCount,
+    withoutMarketCount,
+    htmlPagesCount,
+    fontFilesCount: copiedFontsCount,
+    missingFonts,
+    copiedOgCount,
+    csvStats: generated.dataset.csvStats,
+    fixStats: generated.dataset.fixStats,
+    placesStats: generated.dataset.placesStats,
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  const summary = buildSite();
+  console.log(
+    `빌드 완료: 기준일 ${summary.todayStr} (${summary.startDate} ~ ${summary.endDate}, ${summary.daysCount}일), 지역 ${summary.citiesCount}곳(장날 있음 ${summary.withMarketCount} / 없음 ${summary.withoutMarketCount}), HTML ${summary.htmlPagesCount}쪽, 글꼴 ${summary.fontFilesCount}개`
+  );
+  console.log(
+    `시장 CSV: 전체 ${summary.csvStats.totalRows}줄 / 매일 제외 ${summary.csvStats.dailyCount}줄 / 장날 ${summary.csvStats.periodicCount}곳 / 건너뛴 줄 ${summary.csvStats.skippedRows}줄`
+  );
+  if (summary.fixStats && summary.fixStats.totalRows > 0) {
+    console.log(
+      `장날 바로잡기: 전체 ${summary.fixStats.totalRows}줄 (fix ${summary.fixStats.fixCount} / check ${summary.fixStats.checkCount} / add ${summary.fixStats.addCount} / drop ${summary.fixStats.dropCount} / addr ${summary.fixStats.addrCount})`
+    );
+  }
+  if (summary.placesStats.skippedRows > 0 || summary.placesStats.unmatchedRows > 0) {
+    console.log(
+      `장소 CSV: 전체 ${summary.placesStats.totalRows}줄 / 건너뛴 줄 ${summary.placesStats.skippedRows}줄 / 미매칭 ${summary.placesStats.unmatchedRows}줄`
+    );
+  }
+}

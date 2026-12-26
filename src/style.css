@@ -1,0 +1,1358 @@
+@font-face {
+  font-family: 'Hahmlet';
+  src: url('/fonts/Hahmlet.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Jangnal Sans';
+  src: url('/fonts/JangnalSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'Jangnal Sans';
+  src: url('/fonts/JangnalSans-SemiBold.woff2') format('woff2');
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --wall: #E5B12E;
+  --metal: #2A2F38;
+  --metal-line: #171B22;
+  --paper: #FBF9F3;
+  --paper-edge-1: #F3EFE3;
+  --paper-edge-2: #E9E2D1;
+  --ink: #14213B;
+  --ink-muted: #525B6B;
+  --rule: #D6CEBE;
+  --rule-strong: #14213B;
+  --saturday: #1A52A3;
+  --holiday: #B82924;
+  --font-serif: 'Hahmlet', 'AppleMyungjo', Georgia, serif;
+  --font-sans: 'Jangnal Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
+  background-color: var(--wall);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+
+a {
+  color: inherit;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+.wall {
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 12px 14px 24px;
+}
+
+.calendar-pad {
+  width: 100%;
+}
+
+/* 위쪽 철 띠와 구멍 두 개 */
+.calendar-metal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 22%;
+  background-color: var(--metal);
+  border: 1px solid var(--metal-line);
+  border-bottom: 2px solid var(--metal-line);
+}
+
+.metal-hole {
+  display: block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background-color: var(--wall);
+  border: 1.5px solid var(--metal-line);
+}
+
+/* 종이 한 장 + 아래 두 겹 두께 선 (그림자 없음) */
+.sheet-stack {
+  position: relative;
+  width: 100%;
+}
+
+.calendar-sheet {
+  position: relative;
+  z-index: 3;
+  width: 100%;
+  background-color: var(--paper);
+  border-left: 1px solid var(--rule);
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 12px 18px 16px;
+  transform-origin: top center;
+  will-change: transform, opacity;
+}
+
+.paper-edge {
+  height: 4px;
+  margin: 0 auto;
+  border-left: 1px solid #C5BBA8;
+  border-right: 1px solid #C5BBA8;
+  border-bottom: 1px solid #C5BBA8;
+}
+
+.paper-edge-1 {
+  width: calc(100% - 4px);
+  background-color: var(--paper-edge-1);
+}
+
+.paper-edge-2 {
+  width: calc(100% - 8px);
+  background-color: var(--paper-edge-2);
+}
+
+/* 맨 위: 이름, 무엇을 하는 곳인지 한 줄, 여행지부터 고르는 입구 */
+.sheet-top-meta {
+  display: block;
+  margin-bottom: 10px;
+}
+
+.sheet-brand {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 800;
+  font-size: 24px;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.sheet-what {
+  margin: 2px 0 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.sheet-finding {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.finding-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.finding-link:hover,
+.finding-link:focus-visible {
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+/* 일력 종이 상단: 월 · 큰 날짜 숫자 · 요일 */
+.date-stage {
+  border-top: 1px dashed #C7BEAD;
+  padding-top: 10px;
+  padding-bottom: 12px;
+  touch-action: pan-y;
+  user-select: none;
+  cursor: grab;
+}
+
+.date-stage:active {
+  cursor: grabbing;
+}
+
+.date-core {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 52px;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0 6px;
+}
+
+/* 월·요일: 숫자 양옆 가로 한 줄 */
+.side-label {
+  justify-self: center;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.big-day {
+  justify-self: center;
+  font-family: var(--font-serif);
+  font-weight: 800;
+  font-size: clamp(112px, 41vw, 168px);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.tone-weekday .big-day,
+.tone-weekday .side-weekday,
+.tone-weekday #sheet-month {
+  color: var(--ink);
+}
+
+.tone-saturday .big-day,
+.tone-saturday .side-weekday {
+  color: var(--saturday);
+}
+
+.tone-holiday .big-day,
+.tone-holiday .side-weekday,
+.tone-holiday .holiday-name {
+  color: var(--holiday);
+}
+
+.lunar-line {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-muted);
+  letter-spacing: 0.02em;
+}
+
+.holiday-name {
+  font-weight: 600;
+}
+
+.meta-dot {
+  margin: 0 5px;
+}
+
+/* 날짜 이동 줄 (44px 이상 터치 영역) */
+.day-controls {
+  display: grid;
+  grid-template-columns: minmax(64px, auto) minmax(0, 1fr) minmax(64px, auto);
+  align-items: center;
+  gap: 6px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  padding: 4px 0;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  color: var(--ink);
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.ctrl-btn:hover,
+.ctrl-btn:focus-visible {
+  border-color: var(--ink);
+  outline: none;
+}
+
+.ctrl-btn.is-edge {
+  color: var(--ink-muted);
+}
+
+.date-picker-wrap {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+
+.date-input {
+  width: 100%;
+  max-width: 150px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid var(--rule);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.date-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* 이날 장이 서는 여행지 목록 */
+.market-section {
+  padding-top: 14px;
+}
+
+.section-title {
+  margin: 0 0 4px;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: 0.01em;
+}
+
+.section-source {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.section-source-link {
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.section-source-link:hover,
+.section-source-link:focus-visible {
+  color: var(--ink);
+  outline: none;
+}
+
+.area-filter {
+  display: flex;
+  gap: 0;
+  margin: 0 0 8px;
+}
+
+.area-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  flex: 1 1 auto;
+  padding: 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background-color: transparent;
+  color: var(--ink-muted);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.area-btn:hover {
+  color: var(--ink);
+}
+
+.area-btn:focus-visible {
+  color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+.area-btn[aria-pressed='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--ink);
+}
+
+.stale-notice {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  font-size: 13px;
+  color: var(--ink);
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.check-notice {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--holiday);
+  font-size: 13px;
+  color: var(--holiday);
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.check-notice.is-quiet {
+  padding: 0;
+  border: 0;
+  color: var(--ink-muted);
+}
+
+.city-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.city-list-more {
+  border-top: none;
+}
+
+.city-item {
+  border-bottom: 1px solid var(--rule);
+}
+
+.city-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px;
+  min-height: 48px;
+  padding: 10px 2px;
+}
+
+.city-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  min-height: 44px;
+  text-decoration: none;
+}
+
+.city-row-main:hover .city-name,
+.city-row-main:focus-visible .city-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.city-row-main:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.city-name {
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.check-tag {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 5px;
+  border: 1px solid var(--holiday);
+  color: var(--holiday);
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.city-markets {
+  font-size: 13px;
+  color: var(--ink);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.city-places {
+  font-size: 12px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.city-row-stat {
+  display: inline-flex;
+  align-items: flex-start;
+  min-height: 44px;
+  padding-top: 3px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.city-row-stat:hover,
+.city-row-stat:focus-visible {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+.empty-row {
+  padding: 16px 2px;
+  font-size: 14px;
+  color: var(--ink-muted);
+  border-bottom: 1px solid var(--rule);
+  word-break: keep-all;
+}
+
+.next-area-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.next-area-link:hover,
+.next-area-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* 더 보기 접기 */
+.more-cities-fold {
+  margin-top: 8px;
+}
+
+.more-cities-summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.more-cities-summary::-webkit-details-marker {
+  display: none;
+}
+
+.more-cities-summary:hover,
+.more-cities-summary:focus-visible {
+  background-color: var(--ink);
+  color: var(--paper);
+  outline: none;
+}
+
+.more-cities-fold[open] .more-cities-summary {
+  margin-bottom: 4px;
+}
+
+/* 아래쪽 market_talk 한 문단 */
+.market-talk-note {
+  margin: 14px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.market-talk-link {
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.market-talk-link:hover,
+.market-talk-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+/* 전체 추천 여행지 접기 목록 */
+.all-cities-fold {
+  margin: 0 0 12px;
+  border: 1px solid var(--ink);
+}
+
+.all-cities-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 48px;
+  padding: 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  list-style: none;
+}
+
+.all-cities-summary::-webkit-details-marker {
+  display: none;
+}
+
+.all-cities-summary::after {
+  content: '펼치기';
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.all-cities-fold[open] .all-cities-summary::after {
+  content: '접기';
+}
+
+.all-cities-list {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0 14px;
+  border-top: 1px solid var(--rule);
+  max-height: 360px;
+  overflow-y: auto;
+}
+
+.all-cities-list li {
+  border-bottom: 1px solid var(--rule);
+}
+
+.all-city-link {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 2px;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.all-city-link:hover,
+.all-city-link:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.all-city-count {
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* 종이 맨 아래 상점 달력 상호 자리 */
+.sheet-footer {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 3px double var(--rule-strong);
+  text-align: center;
+}
+
+.imprint-top {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 10px;
+}
+
+.imprint-source {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.imprint-week {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.imprint-market {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.draft-note {
+  margin: 6px 0 0;
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+
+/* 여행지 상세 페이지 */
+.city-topbar {
+  border-top: 1px dashed #C7BEAD;
+  padding-top: 6px;
+  margin-bottom: 6px;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  text-decoration: underline;
+  outline: none;
+}
+
+.city-header {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule-strong);
+}
+
+.city-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+}
+
+.city-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1.15;
+  word-break: keep-all;
+}
+
+.city-mention {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.genrank-line {
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--ink-muted);
+}
+
+.city-region-full {
+  color: var(--ink-muted);
+}
+
+.text-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.genrank-week {
+  color: var(--ink-muted);
+}
+
+.sub-heading {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.city-empty-section {
+  padding: 8px 0 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.empty-desc {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+/* 가까운 장날 여행지 */
+.nearby-section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.nearby-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.nearby-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.nearby-item {
+  border-bottom: 1px solid var(--rule);
+}
+
+.nearby-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 8px 2px;
+  text-decoration: none;
+}
+
+.nearby-link:hover .nearby-name,
+.nearby-link:focus-visible .nearby-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.nearby-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nearby-name {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.nearby-next {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.nearby-dist {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.next-market-section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.next-date-line {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 6px;
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.next-date-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.next-offset {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--holiday);
+}
+
+.next-markets-line {
+  margin: 2px 0 12px;
+  font-size: 14px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.ics-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  background-color: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.action-btn:hover,
+.action-btn:focus-visible {
+  background-color: var(--paper);
+  color: var(--ink);
+  outline: none;
+}
+
+.ics-hint {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+/* 끝자리 1~10 열 칸 띠 */
+.strip-section {
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.ten-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  border-top: 1px solid var(--rule-strong);
+  border-left: 1px solid var(--rule);
+}
+
+.strip-cell {
+  padding: 8px;
+  border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.strip-cell.has-market {
+  background-color: #F4EEDF;
+}
+
+.strip-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.strip-slot {
+  font-family: var(--font-serif);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.strip-days {
+  font-size: 11px;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.strip-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 12px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.strip-mkt {
+  color: var(--ink);
+}
+
+.strip-none {
+  color: var(--ink-muted);
+}
+
+.strip-note {
+  font-size: 11px;
+  color: var(--holiday);
+}
+
+/* 장 목록 */
+.market-detail-section {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.market-detail-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.market-detail-item {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+.market-detail-item:last-child {
+  border-bottom: none;
+}
+
+.mkt-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 10px;
+}
+
+.mkt-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.mkt-cycle {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.mkt-addr {
+  margin: 4px 0 6px;
+  font-size: 13px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.mkt-fix-note {
+  margin: 0 0 6px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.mkt-check-note {
+  color: var(--holiday);
+}
+
+.mkt-fix-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.mkt-fix-link:hover,
+.mkt-fix-link:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.mkt-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mkt-parking {
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.map-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 68px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.map-link:hover,
+.map-link:focus-visible {
+  background-color: var(--ink);
+  color: var(--paper);
+  outline: none;
+}
+
+/* AI 추천 장소 / 축제 / 질문 목록 */
+.places-section,
+.festivals-section,
+.questions-section {
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.questions-section {
+  border-bottom: none;
+}
+
+.festival-note {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--holiday);
+}
+
+.place-list,
+.question-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.place-item,
+.question-item {
+  border-bottom: 1px solid var(--rule);
+}
+
+.place-item:last-child,
+.question-item:last-child {
+  border-bottom: none;
+}
+
+.place-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 2px;
+  text-decoration: none;
+}
+
+.place-link:hover .place-name,
+.place-link:focus-visible .place-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.place-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.place-stat {
+  font-size: 12px;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.place-note {
+  margin: -4px 0 8px;
+  padding: 0 2px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.question-link {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 8px 2px;
+  font-size: 14px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+  word-break: keep-all;
+}
+
+.question-link:hover,
+.question-link:focus-visible {
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+/* 404 페이지 */
+.not-found-section {
+  border-top: 1px dashed #C7BEAD;
+  padding: 24px 0 20px;
+  text-align: center;
+}
+
+.not-found-code {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 72px;
+  font-weight: 800;
+  line-height: 1;
+  color: var(--holiday);
+}
+
+.not-found-title {
+  margin: 10px 0 8px;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.not-found-desc {
+  margin: 0 0 18px;
+  font-size: 14px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+/* 뜯기 애니메이션 */
+@keyframes tearNext {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22%) rotate(-2deg);
+    opacity: 0;
+  }
+}
+
+@keyframes enterNext {
+  0% {
+    transform: translateY(10px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes tearPrev {
+  0% {
+    transform: translateY(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(18%) rotate(1.5deg);
+    opacity: 0;
+  }
+}
+
+@keyframes enterPrev {
+  0% {
+    transform: translateY(-14px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+.calendar-sheet.anim-tear-next {
+  animation: tearNext 170ms ease-in forwards;
+}
+
+.calendar-sheet.anim-enter-next {
+  animation: enterNext 170ms ease-out forwards;
+}
+
+.calendar-sheet.anim-tear-prev {
+  animation: tearPrev 170ms ease-in forwards;
+}
+
+.calendar-sheet.anim-enter-prev {
+  animation: enterPrev 170ms ease-out forwards;
+}
+
+@media (max-width: 350px) {
+  .wall {
+    padding: 8px 8px 20px;
+  }
+
+  .calendar-sheet {
+    padding: 10px 12px 14px;
+  }
+
+  .date-core {
+    grid-template-columns: 46px minmax(0, 1fr) 46px;
+    gap: 0;
+  }
+
+  .side-label {
+    font-size: 15px;
+  }
+
+  .big-day {
+    font-size: 108px;
+  }
+
+  .city-name {
+    font-size: 16px;
+  }
+
+  .city-row-stat {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .calendar-sheet,
+  .calendar-sheet.anim-tear-next,
+  .calendar-sheet.anim-enter-next,
+  .calendar-sheet.anim-tear-prev,
+  .calendar-sheet.anim-enter-prev {
+    animation: none !important;
+    transition: none !important;
+  }
+}
