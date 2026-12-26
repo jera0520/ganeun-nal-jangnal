@@ -1,11 +1,11 @@
-name: Weekly GenRank Update & Deploy
+name: Daily GenRank Check & Deploy
 
 on:
   schedule:
-    # 일요일 21:00 UTC (월요일 06:00 KST)
+    # 매일 15:05 UTC (다음 날 00:05 KST): 새 측정 주가 있는지 GET /runs로 확인하고 오늘 날짜로 다시 만든다
+    - cron: '5 15 * * *'
+    # 일요일 21:00 UTC (월요일 06:00 KST): 새 주 측정이 끝난 뒤 한 번 더
     - cron: '0 21 * * 0'
-    # 화요일 21:00 UTC (수요일 06:00 KST)
-    - cron: '0 21 * * 2'
   workflow_dispatch:
   push:
     branches:
@@ -33,10 +33,17 @@ jobs:
           node-version: '24'
 
       - name: Fetch weekly GenRank data
+        id: fetch
+        # 받지 못해도 지난주 자료(data/genrank/week.json)로 오늘 화면을 만든다
+        continue-on-error: true
         if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
         env:
           GENRANK_API_KEY: ${{ secrets.GENRANK_API_KEY }}
         run: node scripts/fetch-genrank.mjs
+
+      - name: Warn when the fetch failed
+        if: steps.fetch.outcome == 'failure'
+        run: echo "::warning::GenRank API에서 새 자료를 받지 못해 지난주 자료로 만듭니다."
 
       - name: Build and test site (local address)
         run: node build.mjs && node test.mjs

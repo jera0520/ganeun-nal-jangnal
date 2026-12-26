@@ -2,6 +2,9 @@
   const J = window.Jangnal;
   const DATA = window.__JANGNAL_DATA__;
   if (!J || !DATA) return;
+  if (window.__jangnalNet && typeof window.__jangnalNet.ready === 'function') {
+    window.__jangnalNet.ready();
+  }
 
   const body = document.body;
   const pageType = body.dataset.page;
@@ -45,11 +48,14 @@
     const elWeekday = document.getElementById('sheet-weekday');
     const elLunar = document.getElementById('sheet-lunar');
     const elTitle = document.getElementById('section-title');
+    const elAllAiLine = document.getElementById('all-ai-line');
     const elAreaFilter = document.getElementById('area-filter');
     const elStaleNotice = document.getElementById('stale-notice');
     const elNotice = document.getElementById('day-notice');
+    const elIcsStatus = document.getElementById('day-ics-status');
     const elList = document.getElementById('city-list');
     const elMoreWrap = document.getElementById('more-cities-wrap');
+    const elMarketSection = elList && elList.closest ? elList.closest('.market-section') : null;
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
     const dateInput = document.getElementById('date-input');
@@ -110,6 +116,53 @@
       }
     }
 
+    function setDayIcsStatus(message, isError) {
+      if (!elIcsStatus) return;
+      elIcsStatus.textContent = message || '';
+      if (elIcsStatus.classList && elIcsStatus.classList.toggle) {
+        elIcsStatus.classList.toggle('is-error', Boolean(isError && message));
+      }
+    }
+
+    function downloadDayCityICS(slug, dateStr) {
+      const failMsg = '달력 파일을 만들지 못했습니다. 여행지 화면에서 다시 해 보세요.';
+      const city = DATA.cities.find(function (c) {
+        return c.slug === slug;
+      });
+      const parsed = J.parseDateStr ? J.parseDateStr(dateStr) : null;
+      if (!city || !parsed || !J.buildCityICS) {
+        setDayIcsStatus(failMsg, true);
+        return false;
+      }
+      try {
+        const icsText = J.buildCityICS(city, dateStr, 1);
+        if (!icsText || icsText.indexOf('BEGIN:VEVENT') === -1) {
+          setDayIcsStatus(failMsg, true);
+          return false;
+        }
+        const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'jangnal-' + city.slug + '-' + dateStr + '.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        const label = city.displayName || city.region;
+        setDayIcsStatus(
+          parsed.month + '월 ' + parsed.day + '일 ' + label + ' 장날을 내려받았습니다.',
+          false
+        );
+        return true;
+      } catch {
+        setDayIcsStatus(failMsg, true);
+        return false;
+      }
+    }
+
     function renderCityRowHtml(item) {
       const marketParts = item.markets.map(function (m) {
         return m.name;
@@ -147,6 +200,7 @@
           : '';
       const cls =
         item.status === 'needs_check' ? 'city-row is-check' : 'city-row';
+      const cityHref = cityUrl(item.city.slug);
       const statHtml = stat
         ? statHref
           ? '<a class="city-row-stat" href="' +
@@ -156,6 +210,37 @@
             '</a>'
           : '<span class="city-row-stat">' + escapeHtml(stat) + '</span>'
         : '';
+      const primaryMarket =
+        Array.isArray(item.markets) && item.markets.length > 0
+          ? item.markets[0]
+          : null;
+      const mapUrl =
+        primaryMarket && J.buildMapUrl
+          ? J.buildMapUrl(item.city.region, primaryMarket)
+          : '';
+      const actionLinks = [];
+      if (item.status !== 'needs_check') {
+        actionLinks.push(
+          '<a class="city-action-link city-ics-link" href="' +
+            escapeHtml(cityHref) +
+            '" data-ics-city="' +
+            escapeHtml(item.city.slug) +
+            '" data-ics-date="' +
+            escapeHtml(currentDate) +
+            '">달력에 넣기</a>'
+        );
+      }
+      if (mapUrl) {
+        actionLinks.push(
+          '<a class="city-action-link city-map-link" href="' +
+            escapeHtml(mapUrl) +
+            '" target="_blank" rel="noopener noreferrer">지도</a>'
+        );
+      }
+      const actionsHtml =
+        actionLinks.length > 0
+          ? '<div class="city-row-actions">' + actionLinks.join('') + '</div>'
+          : '';
 
       return (
         '<li class="city-item">' +
@@ -163,7 +248,7 @@
         cls +
         '">' +
         '<a class="city-row-main" href="' +
-        escapeHtml(cityUrl(item.city.slug)) +
+        escapeHtml(cityHref) +
         '">' +
         '<span class="city-name">' +
         escapeHtml(item.city.displayName || item.city.region) +
@@ -180,6 +265,7 @@
         '</a>' +
         statHtml +
         '</div>' +
+        actionsHtml +
         '</li>'
       );
     }
@@ -257,7 +343,16 @@
           ? '이날 장날 확인이 필요한 여행지' + areaSuffix
           : '이날 장이 서는 여행지 ' + summary.openCities.length + '곳' + areaSuffix;
 
+      if (elAllAiLine && J.formatAllAiDayLine) {
+        elAllAiLine.textContent = J.formatAllAiDayLine(
+          DATA.cities,
+          DATA.modelsCount,
+          dateStr
+        );
+      }
+
       syncAreaButtons();
+      setDayIcsStatus('', false);
 
       if (notice) {
         elNotice.textContent = notice;
@@ -387,6 +482,20 @@
         if (nextArea === currentArea) return;
         currentArea = nextArea;
         renderDateToDom(currentDate, 'push-area');
+      });
+    }
+
+    const icsClickRoot = elMarketSection || elList;
+    if (icsClickRoot) {
+      icsClickRoot.addEventListener('click', function (e) {
+        const icsLink =
+          e.target && e.target.closest ? e.target.closest('.city-ics-link') : null;
+        if (!icsLink) return;
+        e.preventDefault();
+        downloadDayCityICS(
+          icsLink.dataset.icsCity || '',
+          icsLink.dataset.icsDate || currentDate
+        );
       });
     }
 
@@ -562,6 +671,16 @@
               ? '내일'
               : next.offsetDays + '일 뒤';
         const label = J.formatKoreanDate(next.dateStr);
+        let checkTagHtml = '';
+        if (next.status === 'needs_check') {
+          checkTagHtml = ' <span class="check-tag">확인 필요</span>';
+        } else if (J.getCheckDaysBefore && J.formatCheckDaysNote) {
+          const checkDays = J.getCheckDaysBefore(city.markets, todayKst, next.dateStr);
+          const checkNote = J.formatCheckDaysNote(checkDays, todayKst);
+          if (checkNote) {
+            checkTagHtml = ' <span class="check-tag">' + escapeHtml(checkNote) + '</span>';
+          }
+        }
         if (isInStaticRange(next.dateStr)) {
           nextDateLine.innerHTML =
             '<a class="next-date-link" href="' +
@@ -570,14 +689,16 @@
             escapeHtml(label) +
             '</a> <span class="next-offset">' +
             escapeHtml(offsetText) +
-            '</span>';
+            '</span>' +
+            checkTagHtml;
         } else {
           nextDateLine.innerHTML =
             '<span class="next-date-text">' +
             escapeHtml(label) +
             '</span> <span class="next-offset">' +
             escapeHtml(offsetText) +
-            '</span>';
+            '</span>' +
+            checkTagHtml;
         }
         nextMarketsLine.textContent = next.markets
           .map(function (m) {
@@ -589,6 +710,13 @@
 
     const btnIcs = document.getElementById('btn-ics');
     const icsStatus = document.getElementById('ics-status');
+    const icsExcludedDays =
+      city.markets.length > 0 && J.getCityICSExcludedCheckDays
+        ? J.getCityICSExcludedCheckDays(city, todayKst, 30)
+        : [];
+    if (icsStatus && city.markets.length > 0 && J.formatCityICSExcludedNote) {
+      icsStatus.textContent = J.formatCityICSExcludedNote(icsExcludedDays, 'pre');
+    }
     if (btnIcs) {
       btnIcs.addEventListener('click', function () {
         const icsText = J.buildCityICS(city, todayKst, 30);
@@ -604,7 +732,12 @@
           URL.revokeObjectURL(url);
         }, 1000);
         if (icsStatus) {
-          icsStatus.textContent = '앞으로 30일 장날(.ics)을 내려받았습니다.';
+          const postNote = J.formatCityICSExcludedNote
+            ? J.formatCityICSExcludedNote(icsExcludedDays, 'post')
+            : '';
+          icsStatus.textContent = postNote
+            ? '앞으로 30일 장날(.ics)을 내려받았습니다. ' + postNote
+            : '앞으로 30일 장날(.ics)을 내려받았습니다.';
         }
       });
     }

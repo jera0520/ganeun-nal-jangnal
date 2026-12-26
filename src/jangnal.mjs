@@ -1342,16 +1342,202 @@ export function getNextAreaMarketDay(cities, areaId, fromDateStr, maxLookahead =
 
 export function getNextMarketDay(markets, fromDateStr, maxLookahead = 40) {
   if (!markets || markets.length === 0) return null;
+  let fallbackCheck = null;
   for (let offset = 0; offset <= maxLookahead; offset++) {
     const dateStr = addDays(fromDateStr, offset);
-    const openMarkets = markets.filter(
-      (m) => getMarketStatusOnDate(m, dateStr).status === 'open'
-    );
+    const openMarkets = [];
+    const checkMarkets = [];
+    for (const m of markets) {
+      const st = getMarketStatusOnDate(m, dateStr).status;
+      if (st === 'open') openMarkets.push(m);
+      else if (st === 'needs_check') checkMarkets.push(m);
+    }
     if (openMarkets.length > 0) {
-      return { dateStr, offsetDays: offset, markets: openMarkets };
+      return { dateStr, offsetDays: offset, markets: openMarkets, status: 'open' };
+    }
+    if (!fallbackCheck && checkMarkets.length > 0) {
+      fallbackCheck = {
+        dateStr,
+        offsetDays: offset,
+        markets: checkMarkets,
+        status: 'needs_check',
+      };
     }
   }
-  return null;
+  return fallbackCheck;
+}
+
+/**
+ * fromDateStr부터 확정된 다음 장날(beforeDateStr) 앞까지 needs_check인 날 목록 반환.
+ * beforeDateStr을 생략하면 getNextMarketDay로 다음 장날을 구해 그 앞을 본다.
+ */
+export function getCheckDaysBefore(markets, fromDateStr, beforeDateStr = null, maxLookahead = 40) {
+  if (!markets || markets.length === 0 || !parseDateStr(fromDateStr)) return [];
+  let limitDate = beforeDateStr;
+  if (!limitDate) {
+    const next = getNextMarketDay(markets, fromDateStr, maxLookahead);
+    if (!next || next.status !== 'open') return [];
+    limitDate = next.dateStr;
+  }
+  const days = diffDays(fromDateStr, limitDate);
+  if (!Number.isFinite(days) || days <= 0) return [];
+  const cap = Math.min(days, maxLookahead + 1);
+  const out = [];
+  for (let offset = 0; offset < cap; offset++) {
+    const dateStr = addDays(fromDateStr, offset);
+    if (dateStr >= limitDate) break;
+    const checkMarkets = [];
+    const reasons = [];
+    for (const m of markets) {
+      const res = getMarketStatusOnDate(m, dateStr);
+      if (res.status === 'needs_check') {
+        checkMarkets.push(m);
+        if (res.reason && !reasons.includes(res.reason)) reasons.push(res.reason);
+      }
+    }
+    if (checkMarkets.length > 0) {
+      out.push({ dateStr, offsetDays: offset, markets: checkMarkets, reasons });
+    }
+  }
+  return out;
+}
+
+export function formatCheckDaysNote(checkDays, fromDateStr = '') {
+  if (!Array.isArray(checkDays) || checkDays.length === 0) return '';
+  const first = checkDays[0];
+  const firstDateStr = typeof first === 'string' ? first : first && first.dateStr;
+  if (!firstDateStr) return '';
+  const isToday = Boolean(fromDateStr && firstDateStr === fromDateStr);
+  const p = parseDateStr(firstDateStr);
+  const firstLabel = isToday ? '오늘' : p ? `${p.month}월 ${p.day}일` : firstDateStr;
+  const rest = checkDays.length - 1;
+  return rest > 0 ? `${firstLabel} 외 ${rest}일은 확인 필요` : `${firstLabel}은 확인 필요`;
+}
+
+export function getAllAiDayStats(cities, modelsCount, dateStr) {
+  const count = Number(modelsCount) || 0;
+  if (!Array.isArray(cities) || count <= 0) {
+    return { modelsCount: count, totalCount: 0, openCount: 0, checkCount: 0 };
+  }
+  const allAiCities = cities.filter((c) => Number(c && c.modelCount) === count);
+  const summary = getDayCitiesSummary(allAiCities, dateStr, 'all');
+  return {
+    modelsCount: count,
+    totalCount: allAiCities.length,
+    openCount: summary.openCities.length,
+    checkCount: summary.checkCities.length,
+  };
+}
+
+export function formatAllAiDayLine(cities, modelsCount, dateStr) {
+  const stats = getAllAiDayStats(cities, modelsCount, dateStr);
+  if (stats.modelsCount <= 0 || stats.totalCount <= 0) return '';
+  const checkPart =
+    stats.checkCount > 0 ? `, 확인 필요 ${stats.checkCount}곳` : '';
+  return `AI ${stats.modelsCount}곳이 모두 추천한 여행지 ${stats.totalCount}곳 가운데 이날 장날인 곳 ${stats.openCount}곳${checkPart}`;
+}
+
+export function formatFindings({
+  cities = [],
+  modelsCount = 0,
+  questionsCount = 0,
+  marketTalk = null,
+  marketTalkText = '',
+  weekStart = '',
+  todayStr = '',
+  dataDate = '',
+} = {}) {
+  const count = Number(modelsCount) || 0;
+  const qCount = Number(questionsCount) || 0;
+  const weekLabel = formatKoreanWeek(weekStart);
+  const items = [];
+
+  // 1) AI 답 가운데 장날을 알려 준 답 수
+  const baseMarketTalk =
+    marketTalkText ||
+    formatMarketTalk({
+      modelsCount: count,
+      questionsCount: qCount,
+      marketTalk,
+      weekStart,
+    });
+  if (baseMarketTalk) {
+    const extraDetail =
+      weekStart === '2026-12-20'
+        ? ' 가평 잣고을시장과 단양구경시장의 장날이었습니다.'
+        : '';
+    const totalAnswers = marketTalk
+      ? (Number(marketTalk.market_answers) || 0) +
+        (Number(marketTalk.other_answers) || 0)
+      : count * qCount;
+    const qSlug = marketTalk && marketTalk.market_question;
+    items.push({
+      id: 'market-talk',
+      text: `${baseMarketTalk}${extraDetail}`,
+      method: `셈: GenRank.com(${weekLabel}) AI ${count}곳에 질문 ${qCount}개를 물은 답 ${totalAnswers}개에서 장날·오일장 안내가 들어간 답을 셈.`,
+      linkUrl: qSlug
+        ? `https://www.genrank.com/ko-kr/q/${encodeURIComponent(qSlug)}`
+        : '',
+      linkLabel: qSlug ? '전통시장 질문 보기' : '',
+    });
+  }
+
+  // 2) AI가 모두 추천한 여행지 중 장이 있는 곳 / 없는 곳
+  const allAiCities = (Array.isArray(cities) ? cities : []).filter(
+    (c) => Number(c && c.modelCount) === count && count > 0
+  );
+  const withMarket = allAiCities.filter(
+    (c) => Array.isArray(c.markets) && c.markets.length > 0
+  );
+  const withoutMarketCount = allAiCities.length - withMarket.length;
+  const dataDateLabel = dataDate ? `(${dataDate})` : '';
+  items.push({
+    id: 'all-ai-markets',
+    text: `AI ${count}곳이 모두 추천한 여행지 ${allAiCities.length}곳 가운데 이 자료에 날을 정해 서는 장이 있는 곳은 ${withMarket.length}곳, 이 자료에는 장날이 없는 곳은 ${withoutMarketCount}곳입니다.`,
+    method: `셈: AI ${count}곳이 모두 추천한 여행지 ${allAiCities.length}곳을 전국전통시장표준데이터${dataDateLabel}와 바로잡기 표에 대조. 상설시장만 있는 곳은 장날이 없는 곳으로 셈.`,
+  });
+
+  // 3) 빌드 날짜 다음 토요일부터 52번의 토요일에 장날인 곳
+  if (todayStr && parseDateStr(todayStr)) {
+    let firstSat = addDays(todayStr, 1);
+    while (getWeekdayInfo(firstSat).index !== 6) {
+      firstSat = addDays(firstSat, 1);
+    }
+    const weeks = 52;
+    const lastSat = addDays(firstSat, (weeks - 1) * 7);
+    let totalOpen = 0;
+    let maxOpen = -1;
+    let maxDates = [];
+    let checkSats = 0;
+    let known = 0; // 장날인지 아닌지 말할 수 있는 (여행지, 토요일) 수
+
+    for (let i = 0; i < weeks; i++) {
+      const satDate = addDays(firstSat, i * 7);
+      const summary = getDayCitiesSummary(withMarket, satDate, 'all');
+      const openCount = summary.openCities.length;
+      const checkCount = summary.checkCities.length;
+      totalOpen += openCount;
+      known += withMarket.length - checkCount;
+      if (openCount > maxOpen) {
+        maxOpen = openCount;
+        maxDates = [satDate];
+      } else if (openCount === maxOpen) {
+        maxDates.push(satDate);
+      }
+      if (checkCount > 0) {
+        checkSats++;
+      }
+    }
+
+    const per100 = known > 0 ? Math.round((totalOpen / known) * 100) : 0;
+    items.push({
+      id: 'saturday-markets',
+      text: `그 ${withMarket.length}곳에 아무 토요일에나 가면 장날을 만나는 것은 100번에 ${per100}번쯤입니다. 가장 많은 곳에 장이 서는 토요일은 ${formatKoreanDate(maxDates[0])}이고 ${maxOpen}곳입니다.`,
+      method: `셈: ${formatKoreanDate(firstSat)}부터 토요일 ${weeks}번. 31일과 설·추석 앞뒤처럼 확인이 필요한 때(토요일 ${checkSats}번)는 그 여행지를 빼고 셈. 상설시장은 넣지 않음.`,
+    });
+  }
+
+  return items;
 }
 
 export function getNearestMarketRegions(regionObj, allRegions, limit = 3) {
@@ -1471,4 +1657,51 @@ export function buildCityICS(city, fromDateStr, horizonDays = 30) {
 
   lines.push('END:VCALENDAR');
   return `${lines.join('\r\n')}\r\n`;
+}
+
+/**
+ * buildCityICS(city, fromDateStr, horizonDays)에서
+ * 확정 장날이 없고 확인 필요(needs_check) 장만 있어 달력에서 빠지는 날 목록 반환
+ */
+export function getCityICSExcludedCheckDays(cityOrMarkets, fromDateStr, horizonDays = 30) {
+  const markets = Array.isArray(cityOrMarkets)
+    ? cityOrMarkets
+    : (cityOrMarkets && cityOrMarkets.markets) || [];
+  if (markets.length === 0 || !parseDateStr(fromDateStr)) return [];
+  const out = [];
+  for (let offset = 0; offset < horizonDays; offset++) {
+    const dateStr = addDays(fromDateStr, offset);
+    let hasOpen = false;
+    const checkMarkets = [];
+    const reasons = [];
+    for (const m of markets) {
+      const res = getMarketStatusOnDate(m, dateStr);
+      if (res.status === 'open') {
+        hasOpen = true;
+        break;
+      }
+      if (res.status === 'needs_check') {
+        checkMarkets.push(m);
+        if (res.reason && !reasons.includes(res.reason)) reasons.push(res.reason);
+      }
+    }
+    if (!hasOpen && checkMarkets.length > 0) {
+      out.push({ dateStr, offsetDays: offset, markets: checkMarkets, reasons });
+    }
+  }
+  return out;
+}
+
+export function formatCityICSExcludedNote(excludedDays, mode = 'pre') {
+  if (!Array.isArray(excludedDays) || excludedDays.length === 0) return '';
+  const first = excludedDays[0];
+  const firstDateStr = typeof first === 'string' ? first : first && first.dateStr;
+  if (!firstDateStr) return '';
+  const p = parseDateStr(firstDateStr);
+  const firstLabel = p ? `${p.month}월 ${p.day}일` : firstDateStr;
+  const rest = excludedDays.length - 1;
+  const target = rest > 0 ? `${firstLabel} 외 ${rest}일` : firstLabel;
+  return mode === 'post'
+    ? `${target}은 확인이 필요해 뺐습니다.`
+    : `${target}은 확인이 필요해 빠집니다.`;
 }

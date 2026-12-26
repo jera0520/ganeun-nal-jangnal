@@ -1,9 +1,18 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   addDays,
   buildMapUrl,
+  formatAllAiDayLine,
+  formatCheckDaysNote,
+  formatCityICSExcludedNote,
   formatDayPlacesSummary,
+  formatFindings,
   formatKoreanDate,
   formatKoreanWeek,
+  getCheckDaysBefore,
+  getCityICSExcludedCheckDays,
   getDateTone,
   getDayCitiesSummary,
   getDayNotice,
@@ -17,6 +26,32 @@ import {
   getWeekdayInfo,
   parseDateStr,
 } from './jangnal.mjs';
+
+const __templatesDir = path.dirname(fileURLToPath(import.meta.url));
+const DEFAULT_STYLE_CSS = fs.readFileSync(path.join(__templatesDir, 'style.css'), 'utf8');
+
+export function buildInlineCss(cssRaw, basePath = '') {
+  const raw = typeof cssRaw === 'string' ? cssRaw : DEFAULT_STYLE_CSS;
+  return raw.replace(/url\((['"]?)\/fonts\//g, `url($1${basePath}/fonts/`);
+}
+
+export function escapeStyleContent(cssText) {
+  return String(cssText || '').replace(/<\/style/gi, '<\\/style');
+}
+
+function renderNetStatusBox() {
+  return '<div class="net-status is-hidden" id="net-status" role="status" aria-live="polite"><span class="net-status-text" id="net-status-text"></span><button type="button" class="net-retry-btn is-hidden" id="net-retry-btn">다시 받기</button></div>';
+}
+
+function renderNetStatusScript(dateStr) {
+  const parsed = parseDateStr(dateStr);
+  const md = parsed ? `${parsed.month}월 ${parsed.day}일` : String(dateStr || '');
+  const slowMsg = `장날 자료를 받는 중입니다. 아래 목록은 ${md} 것입니다.`;
+  const failMsg = `장날 자료를 받지 못했습니다. 아래 목록은 ${md} 것입니다.`;
+  const offlineMsg = '인터넷이 끊겼습니다. 받아 둔 장날은 계속 볼 수 있습니다.';
+  const jsonStr = (s) => JSON.stringify(s).replace(/</g, '\\u003c');
+  return `<script>(function(){var box=document.getElementById('net-status'),txt=document.getElementById('net-status-text'),btn=document.getElementById('net-retry-btn');if(!box||!txt)return;var started=false,failed=false,slow=false,offline=false,slowMsg=${jsonStr(slowMsg)},failMsg=${jsonStr(failMsg)},offlineMsg=${jsonStr(offlineMsg)};function show(m,err,retry){txt.textContent=m;box.classList.remove('is-hidden');box.classList.toggle('is-error',!!err);if(btn)btn.classList.toggle('is-hidden',!retry);}function hide(){txt.textContent='';box.classList.add('is-hidden');box.classList.remove('is-error');if(btn)btn.classList.add('is-hidden');}function render(){if(offline){show(offlineMsg,false,false);}else if(started){hide();}else if(failed){show(failMsg,true,true);}else if(slow){show(slowMsg,false,false);}else{hide();}}if(btn)btn.addEventListener('click',function(){window.location.reload();});var timer=window.setTimeout(function(){if(!started&&!failed){slow=true;render();}},3000);function fail(){if(started)return;failed=true;slow=false;window.clearTimeout(timer);render();}function ready(){started=true;failed=false;slow=false;window.clearTimeout(timer);offline=(navigator.onLine===false);render();}window.__jangnalNet={ready:ready,fail:fail};window.addEventListener('offline',function(){offline=true;render();});window.addEventListener('online',function(){offline=false;render();});document.addEventListener('DOMContentLoaded',function(){if(!started)fail();});})();</script>`;
+}
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -52,7 +87,10 @@ function renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote }) {
 </footer>`;
 }
 
-function renderHead({ title, description, canonicalUrl, ogImageUrl, basePath }) {
+function renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss }) {
+  const cssText = escapeStyleContent(
+    typeof inlineCss === 'string' ? inlineCss : buildInlineCss(DEFAULT_STYLE_CSS, basePath)
+  );
   return `<head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -64,7 +102,9 @@ function renderHead({ title, description, canonicalUrl, ogImageUrl, basePath }) 
   <meta property="og:title" content="${escapeHtml(title)}">
   <meta property="og:description" content="${escapeHtml(description)}">
   <meta property="og:image" content="${escapeHtml(ogImageUrl)}">
-  <link rel="stylesheet" href="${escapeHtml(withBase(basePath, '/style.css'))}">
+  <style>
+${cssText}
+  </style>
 </head>`;
 }
 
@@ -72,6 +112,7 @@ export function renderDayPage({
   dateStr,
   cities,
   modelsCount,
+  questionsCount = 0,
   weekStart,
   sourceUrl = 'https://www.genrank.com/ko-kr/',
   dataDate,
@@ -84,6 +125,7 @@ export function renderDayPage({
   marketTalk = null,
   marketTalkText = '',
   findingShortText = '',
+  inlineCss,
 }) {
   const parsed = parseDateStr(dateStr);
   const wd = getWeekdayInfo(dateStr);
@@ -167,6 +209,24 @@ export function renderDayPage({
         ? `\n          <a class="city-row-stat" href="${escapeHtml(statHref)}" target="_blank" rel="noopener noreferrer">${escapeHtml(statText)}</a>`
         : `\n          <span class="city-row-stat">${escapeHtml(statText)}</span>`
       : '';
+    const primaryMarket =
+      Array.isArray(item.markets) && item.markets.length > 0 ? item.markets[0] : null;
+    const mapUrl = primaryMarket ? buildMapUrl(item.city.region, primaryMarket) : '';
+    const actionLinks = [];
+    if (item.status !== 'needs_check') {
+      actionLinks.push(
+        `<a class="city-action-link city-ics-link" href="${escapeHtml(cityHref)}" data-ics-city="${escapeHtml(item.city.slug)}" data-ics-date="${escapeHtml(dateStr)}">달력에 넣기</a>`
+      );
+    }
+    if (mapUrl) {
+      actionLinks.push(
+        `<a class="city-action-link city-map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">지도</a>`
+      );
+    }
+    const actionsHtml =
+      actionLinks.length > 0
+        ? `\n        <div class="city-row-actions">\n          ${actionLinks.join('\n          ')}\n        </div>`
+        : '';
 
     return `      <li class="city-item">
         <div class="${rowClass}">
@@ -178,7 +238,7 @@ export function renderDayPage({
                 : ''
             }
           </a>${statHtml}
-        </div>
+        </div>${actionsHtml}
       </li>`;
   };
 
@@ -227,13 +287,60 @@ ${hiddenItems.map(renderCityItem).join('\n')}
     )
     .join('\n');
 
+  const allAiLine = formatAllAiDayLine(cities, modelsCount, dateStr);
+  const allAiLineHtml = allAiLine
+    ? `\n            <p class="all-ai-line" id="all-ai-line">${escapeHtml(allAiLine)}</p>`
+    : '';
+
+  const questionsEntryHtml =
+    isHome && questionsCount > 0
+      ? `\n          <a class="questions-entry-link" href="${escapeHtml(withBase(basePath, '/q/'))}"><span>질문으로 고르기 (${questionsCount}개)</span><span class="questions-entry-arrow" aria-hidden="true">보기</span></a>`
+      : '';
+
   const findingHtml =
     findingShortText && marketTalkText
       ? `\n            <p class="sheet-finding"><a class="finding-link" href="#market-talk">${escapeHtml(findingShortText)}</a></p>`
       : '';
 
-  let marketTalkHtml = '';
-  if (marketTalkText) {
+  let bottomFindingsHtml = '';
+  if (isHome) {
+    const findings = formatFindings({
+      cities,
+      modelsCount,
+      questionsCount,
+      marketTalk,
+      marketTalkText,
+      weekStart,
+      todayStr: dateStr,
+      dataDate,
+    });
+    if (findings.length > 0) {
+      const findingItemsHtml = findings
+        .map((f) => {
+          const linkHtml =
+            f.linkUrl && f.linkLabel
+              ? ` <a class="market-talk-link" href="${escapeHtml(f.linkUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(f.linkLabel)}</a>`
+              : '';
+          const textTag =
+            f.id === 'market-talk'
+              ? `<p class="market-talk-note" id="market-talk">${escapeHtml(f.text)}${linkHtml}</p>`
+              : `<p class="finding-text">${escapeHtml(f.text)}${linkHtml}</p>`;
+          const methodTag = f.method
+            ? `\n                <p class="finding-method">${escapeHtml(f.method)}</p>`
+            : '';
+          return `              <li class="finding-item">
+                ${textTag}${methodTag}
+              </li>`;
+        })
+        .join('\n');
+      bottomFindingsHtml = `\n          <section class="findings-section" id="findings" aria-labelledby="findings-heading">
+            <h2 class="sub-heading" id="findings-heading">자료에서 찾은 것</h2>
+            <ol class="findings-list">
+${findingItemsHtml}
+            </ol>
+          </section>`;
+    }
+  } else if (marketTalkText) {
     const extraDetail =
       weekStart === '2026-12-20'
         ? ' 가평 잣고을시장과 단양구경시장의 장날이었습니다.'
@@ -242,12 +349,12 @@ ${hiddenItems.map(renderCityItem).join('\n')}
     const qLinkHtml = qSlug
       ? ` <a class="market-talk-link" href="${escapeHtml(`https://www.genrank.com/ko-kr/q/${encodeURIComponent(qSlug)}`)}" target="_blank" rel="noopener noreferrer">전통시장 질문 보기</a>`
       : '';
-    marketTalkHtml = `\n          <p class="market-talk-note" id="market-talk">${escapeHtml(marketTalkText + extraDetail)}${qLinkHtml}</p>`;
+    bottomFindingsHtml = `\n          <p class="market-talk-note" id="market-talk">${escapeHtml(marketTalkText + extraDetail)}${qLinkHtml}</p>`;
   }
 
   return `<!doctype html>
 <html lang="ko">
-${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
 <body class="page-day" data-page="day" data-date="${escapeHtml(dateStr)}" data-base-path="${escapeHtml(basePath)}" data-is-home="${isHome ? '1' : '0'}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}">
   <main class="wall">
     <div class="calendar-pad" id="calendar-pad">
@@ -287,17 +394,19 @@ ${allCitiesItems}
 
           <section class="market-section" aria-labelledby="section-title">
             <h1 class="section-title" id="section-title">${escapeHtml(sectionHeading)}</h1>
-            <p class="section-source">AI 추천: <a class="section-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">GenRank.com, ${escapeHtml(weekLabel)}</a></p>
+            <p class="section-source">AI 추천: <a class="section-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">GenRank.com, ${escapeHtml(weekLabel)}</a></p>${allAiLineHtml}
             <div class="area-filter is-hidden" id="area-filter" role="group" aria-label="권역 선택">
 ${areaButtonsHtml}
             </div>
+            ${renderNetStatusBox()}
             <p class="stale-notice is-hidden" id="stale-notice"></p>
             <p class="check-notice${notice ? '' : ' is-hidden'}${isQuietNotice(notice) ? ' is-quiet' : ''}" id="day-notice">${escapeHtml(notice)}</p>
+            <p class="ics-live" id="day-ics-status" aria-live="polite"></p>
             <ul class="city-list" id="city-list">
 ${listItemsHtml}
             </ul>
-            <div id="more-cities-wrap">${moreCitiesHtml}</div>
-          </section>${marketTalkHtml}
+            <div id="more-cities-wrap">${moreCitiesHtml}</div>${questionsEntryHtml}
+          </section>${bottomFindingsHtml}
 
           ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote })}
         </article>
@@ -306,9 +415,10 @@ ${listItemsHtml}
       </div>
     </div>
   </main>
-  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}"></script>
-  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}"></script>
-  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}"></script>
+  ${renderNetStatusScript(dateStr)}
+  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
 </body>
 </html>
 `;
@@ -340,6 +450,7 @@ export function renderCityPage({
   startDate,
   endDate,
   hasCityOgImage = false,
+  inlineCss,
 }) {
   const weekLabel = formatKoreanWeek(weekStart);
   const next = getNextMarketDay(city.markets, todayStr);
@@ -370,8 +481,18 @@ export function renderCityPage({
         .map((n) => {
           const nearNext = getNextMarketDay(n.region.markets, todayStr);
           const distLabel = `${Math.max(1, Math.round(n.distanceKm))}km`;
+          const nearCheckNote =
+            nearNext && nearNext.status === 'open'
+              ? formatCheckDaysNote(getCheckDaysBefore(n.region.markets, todayStr, nearNext.dateStr))
+              : '';
+          const nearTail =
+            nearNext && nearNext.status === 'needs_check'
+              ? ' (확인 필요)'
+              : nearCheckNote
+                ? ` (${nearCheckNote})`
+                : '';
           const nextLabel = nearNext
-            ? `다음 장날 ${formatKoreanDate(nearNext.dateStr)}`
+            ? `다음 장날 ${formatKoreanDate(nearNext.dateStr)}${nearTail}`
             : '';
           const nearHref = withBase(basePath, `/city/${n.region.slug}/`);
           return `              <li class="nearby-item">
@@ -412,11 +533,24 @@ ${nearbyItems}
             : '';
     const nextDateLabel = next ? formatKoreanDate(next.dateStr) : '';
     const nextMarketNames = next ? next.markets.map((m) => m.name).join(' · ') : '';
+    const checkDaysBefore =
+      next && next.status === 'open'
+        ? getCheckDaysBefore(city.markets, todayStr, next.dateStr)
+        : [];
+    const checkBeforeNote = formatCheckDaysNote(checkDaysBefore, todayStr);
+    const nextCheckTagHtml =
+      next && next.status === 'needs_check'
+        ? ' <span class="check-tag">확인 필요</span>'
+        : checkBeforeNote
+          ? ` <span class="check-tag">${escapeHtml(checkBeforeNote)}</span>`
+          : '';
+    const icsExcludedDays = getCityICSExcludedCheckDays(city, todayStr, 30);
+    const icsPreHint = formatCityICSExcludedNote(icsExcludedDays, 'pre');
 
     const nextDateHtml = next
       ? nextInRange
-        ? `<a class="next-date-link" href="${escapeHtml(withBase(basePath, `/d/${next.dateStr}/`))}">${escapeHtml(nextDateLabel)}</a> <span class="next-offset">${escapeHtml(offsetLabel)}</span>`
-        : `<span class="next-date-text">${escapeHtml(nextDateLabel)}</span> <span class="next-offset">${escapeHtml(offsetLabel)}</span>`
+        ? `<a class="next-date-link" href="${escapeHtml(withBase(basePath, `/d/${next.dateStr}/`))}">${escapeHtml(nextDateLabel)}</a> <span class="next-offset">${escapeHtml(offsetLabel)}</span>${nextCheckTagHtml}`
+        : `<span class="next-date-text">${escapeHtml(nextDateLabel)}</span> <span class="next-offset">${escapeHtml(offsetLabel)}</span>${nextCheckTagHtml}`
       : '확인 가능한 장날이 없습니다.';
 
     const stripItemsHtml = strip
@@ -486,7 +620,7 @@ ${nearbyItems}
             <p class="next-markets-line" id="next-markets-line">${escapeHtml(nextMarketNames)}</p>
             <div class="ics-row">
               <button type="button" class="action-btn" id="btn-ics" data-city="${escapeHtml(city.slug)}">장날을 달력에 넣기</button>
-              <span class="ics-hint" id="ics-status" aria-live="polite"></span>
+              <span class="ics-hint" id="ics-status" aria-live="polite">${escapeHtml(icsPreHint)}</span>
             </div>
           </section>
 
@@ -538,8 +672,14 @@ ${festivalPlaces.map(renderPlaceItem).join('\n')}
 ${topQuestions
   .map((q) => {
     const qUrl = `https://www.genrank.com/ko-kr/q/${encodeURIComponent(q.slug)}`;
+    const localLinkHtml =
+      q.hasPage === false
+        ? ''
+        : `\n                  <a class="question-local-link" href="${escapeHtml(withBase(basePath, `/q/${q.slug}/`))}">장날 목록</a>`;
     return `              <li class="question-item">
-                <a class="question-link" href="${escapeHtml(qUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(q.text)}</a>
+                <div class="question-row">
+                  <a class="question-link" href="${escapeHtml(qUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(q.text)}</a>${localLinkHtml}
+                </div>
               </li>`;
   })
   .join('\n')}
@@ -558,7 +698,7 @@ ${topQuestions
 
   return `<!doctype html>
 <html lang="ko">
-${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
 <body class="page-city" data-page="city" data-city="${escapeHtml(city.slug)}" data-base-path="${escapeHtml(basePath)}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}">
   <main class="wall">
     <div class="calendar-pad">
@@ -582,6 +722,8 @@ ${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
             </p>
           </header>
 
+          ${renderNetStatusBox()}
+
 ${marketContentHtml}${placesSectionHtml}${festivalsSectionHtml}${questionsSectionHtml}
 
           ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote })}
@@ -591,9 +733,207 @@ ${marketContentHtml}${placesSectionHtml}${festivalsSectionHtml}${questionsSectio
       </div>
     </div>
   </main>
-  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}"></script>
-  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}"></script>
-  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}"></script>
+  ${renderNetStatusScript(todayStr)}
+  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+</body>
+</html>
+`;
+}
+
+export function renderQuestionsIndexPage({
+  questions = [],
+  modelsCount = 0,
+  weekStart = '',
+  sourceUrl = 'https://www.genrank.com/ko-kr/',
+  dataDate = '',
+  hasDraftNote = false,
+  basePath = '',
+  siteUrl = 'http://localhost:8080',
+}) {
+  const weekLabel = formatKoreanWeek(weekStart);
+  const title = `질문으로 고르기 (${questions.length}개) — 가는 날이 장날`;
+  const description = `AI ${modelsCount}곳에 물은 국내 여행 질문 ${questions.length}개와 질문별 추천 장소·오일장 장날 목록. (${weekLabel}, GenRank.com)`;
+  const canonicalUrl = absUrl(siteUrl, basePath, '/q/');
+  const ogImageUrl = absUrl(siteUrl, basePath, '/og/home.png');
+
+  const itemsHtml = questions
+    .map((q) => {
+      const qHref = withBase(basePath, `/q/${q.slug}/`);
+      const placeCount = Array.isArray(q.places) ? q.places.length : 0;
+      return `              <li class="q-index-item">
+                <a class="q-index-link" href="${escapeHtml(qHref)}">
+                  <span class="q-index-text">${escapeHtml(q.text)}</span>
+                  <span class="q-index-count">추천 ${placeCount}곳</span>
+                </a>
+              </li>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="ko">
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
+<body class="page-questions" data-page="questions" data-base-path="${escapeHtml(basePath)}">
+  <main class="wall">
+    <div class="calendar-pad">
+      <div class="calendar-metal" aria-hidden="true">
+        <span class="metal-hole"></span>
+        <span class="metal-hole"></span>
+      </div>
+      <div class="sheet-stack">
+        <article class="calendar-sheet">
+          <div class="city-topbar">
+            <a class="back-link" href="${escapeHtml(withBase(basePath, '/'))}">← 일력으로 돌아가기</a>
+          </div>
+
+          <header class="q-header">
+            <h1 class="q-title">질문으로 고르기 (${questions.length}개)</h1>
+            <p class="q-meta-line">${escapeHtml(weekLabel)} 측정 · AI ${modelsCount}곳에 물은 국내 여행 질문</p>
+          </header>
+
+          <section class="q-index-section" aria-label="질문 목록">
+            <ul class="q-index-list">
+${itemsHtml}
+            </ul>
+          </section>
+
+          ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote })}
+        </article>
+        <div class="paper-edge paper-edge-1" aria-hidden="true"></div>
+        <div class="paper-edge paper-edge-2" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
+</body>
+</html>
+`;
+}
+
+export function renderQuestionPage({
+  question,
+  todayStr,
+  modelsCount = 0,
+  weekStart = '',
+  sourceUrl = 'https://www.genrank.com/ko-kr/',
+  dataDate = '',
+  hasDraftNote = false,
+  basePath = '',
+  siteUrl = 'http://localhost:8080',
+  startDate = '',
+  endDate = '',
+}) {
+  const weekLabel = formatKoreanWeek(weekStart);
+  const places = Array.isArray(question.places) ? question.places : [];
+  const genrankQuestionUrl = `https://www.genrank.com/ko-kr/q/${encodeURIComponent(question.slug)}`;
+
+  const title = `${question.text} — 가는 날이 장날`;
+  const previewNames = places.slice(0, 5).map((p) => p.name).join(', ');
+  const moreText = places.length > 5 ? ` 외 ${places.length - 5}곳` : '';
+  const description =
+    places.length > 0
+      ? `「${question.text}」 AI ${modelsCount}곳 추천 장소 ${places.length}곳(${previewNames}${moreText})과 여행지별 다음 오일장 장날.`
+      : `「${question.text}」 AI 추천 장소와 여행지별 다음 오일장 장날.`;
+  const canonicalUrl = absUrl(siteUrl, basePath, `/q/${question.slug}/`);
+  const ogImageUrl = absUrl(siteUrl, basePath, '/og/home.png');
+
+  const placeItemsHtml = places
+    .map((p) => {
+      const entityUrl = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(p.slug || p.name)}`;
+      const statLabel = `AI ${modelsCount}곳 중 ${p.modelCount}곳`;
+      const cityRowsHtml = (p.cities || [])
+        .map((c) => {
+          const cityHref = withBase(basePath, `/city/${c.slug}/`);
+          let marketHtml = '';
+          if (!c.markets || c.markets.length === 0) {
+            marketHtml = '<span class="q-city-market">이 자료에는 장날이 없음</span>';
+          } else {
+            const next = getNextMarketDay(c.markets, todayStr);
+            if (next) {
+              const dateLabel = formatKoreanDate(next.dateStr);
+              const inRange =
+                startDate &&
+                endDate &&
+                next.dateStr >= startDate &&
+                next.dateStr <= endDate;
+              const dateHtml = inRange
+                ? `<a class="q-city-market-link" href="${escapeHtml(withBase(basePath, `/d/${next.dateStr}/`))}">${escapeHtml(dateLabel)}</a>`
+                : escapeHtml(dateLabel);
+              const checkDaysBefore =
+                next.status === 'open'
+                  ? getCheckDaysBefore(c.markets, todayStr, next.dateStr)
+                  : [];
+              const checkBeforeNote = formatCheckDaysNote(checkDaysBefore) /* 미리 만든 쪽이라 「오늘」 대신 날짜로 적는다 */;
+              const checkTag =
+                next.status === 'needs_check'
+                  ? ' <span class="check-tag">확인 필요</span>'
+                  : checkBeforeNote
+                    ? ` <span class="check-tag">${escapeHtml(checkBeforeNote)}</span>`
+                    : '';
+              const marketNames = next.markets.map((m) => m.name).join(' · ');
+              marketHtml = `<span class="q-city-market">다음 장날 ${dateHtml}${checkTag} · ${escapeHtml(marketNames)}</span>`;
+            } else {
+              marketHtml = '<span class="q-city-market">확인 필요</span>';
+            }
+          }
+          return `                  <div class="q-place-city-row">
+                    <a class="q-city-link" href="${escapeHtml(cityHref)}">${escapeHtml(c.displayName)}</a>
+                    ${marketHtml}
+                  </div>`;
+        })
+        .join('\n');
+
+      return `              <li class="q-place-item">
+                <div class="q-place-head">
+                  <a class="q-place-link" href="${escapeHtml(entityUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(p.name)}</a>
+                  <span class="q-place-stat">${escapeHtml(statLabel)}</span>
+                </div>
+                <div class="q-place-cities">
+${cityRowsHtml}
+                </div>
+              </li>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="ko">
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
+<body class="page-question" data-page="question" data-question="${escapeHtml(question.slug)}" data-base-path="${escapeHtml(basePath)}">
+  <main class="wall">
+    <div class="calendar-pad">
+      <div class="calendar-metal" aria-hidden="true">
+        <span class="metal-hole"></span>
+        <span class="metal-hole"></span>
+      </div>
+      <div class="sheet-stack">
+        <article class="calendar-sheet">
+          <div class="city-topbar q-topbar">
+            <a class="back-link" href="${escapeHtml(withBase(basePath, '/'))}">← 일력으로 돌아가기</a>
+            <a class="back-link q-list-link" href="${escapeHtml(withBase(basePath, '/q/'))}">질문 목록</a>
+          </div>
+
+          <header class="q-header">
+            <h1 class="q-title">${escapeHtml(question.text)}</h1>
+            <p class="q-meta-line">
+              <a class="q-genrank-link" href="${escapeHtml(genrankQuestionUrl)}" target="_blank" rel="noopener noreferrer">GenRank.com에서 이 질문의 답 보기</a>
+              <span class="genrank-week">${escapeHtml(weekLabel)} 측정</span>
+            </p>
+          </header>
+
+          <section class="q-places-section">
+            <h2 class="sub-heading">AI가 추천한 장소 (${places.length}곳)</h2>
+            <ul class="q-place-list">
+${placeItemsHtml}
+            </ul>
+          </section>
+
+          ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote })}
+        </article>
+        <div class="paper-edge paper-edge-1" aria-hidden="true"></div>
+        <div class="paper-edge paper-edge-2" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
 </body>
 </html>
 `;
@@ -606,6 +946,7 @@ export function renderNotFoundPage({
   hasDraftNote = false,
   basePath = '',
   siteUrl = 'http://localhost:8080',
+  inlineCss,
 }) {
   const title = '쪽을 찾을 수 없습니다 — 가는 날이 장날';
   const description = '요청하신 날짜나 여행지 쪽을 찾을 수 없습니다. 오늘 오일장 일력으로 이동하세요.';
@@ -614,7 +955,7 @@ export function renderNotFoundPage({
 
   return `<!doctype html>
 <html lang="ko">
-${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath })}
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
 <body class="page-404" data-page="404" data-base-path="${escapeHtml(basePath)}">
   <main class="wall">
     <div class="calendar-pad">

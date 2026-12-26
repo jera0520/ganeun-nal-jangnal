@@ -17,9 +17,12 @@ import {
   slugifyRegion,
 } from './src/jangnal.mjs';
 import {
+  buildInlineCss,
   renderCityPage,
   renderDayPage,
   renderNotFoundPage,
+  renderQuestionPage,
+  renderQuestionsIndexPage,
 } from './src/templates.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -68,6 +71,7 @@ export function loadDataset({
   const colPSource = placesHeader.indexOf('source');
 
   const regionMap = new Map();
+  const placeToRegions = new Map();
   let placesTotalRows = 0;
   let placesSkippedRows = 0;
   let placesUnmatchedRows = 0;
@@ -96,6 +100,11 @@ export function loadDataset({
       placesUnmatchedRows++;
       continue;
     }
+
+    if (!placeToRegions.has(name)) {
+      placeToRegions.set(name, new Set());
+    }
+    placeToRegions.get(name).add(region);
 
     const placeModels = new Set();
     const placeQuestions = new Set();
@@ -148,6 +157,7 @@ export function loadDataset({
         agg.regionQuestions.set(qSlug, {
           slug: qSlug,
           text: (qMeta && qMeta.text) || qSlug,
+          hasPage: Boolean(qMeta),
           models: new Set(),
           placeNames: new Set(),
         });
@@ -206,6 +216,7 @@ export function loadDataset({
       .map((q) => ({
         slug: q.slug,
         text: q.text,
+        hasPage: q.hasPage,
         modelCount: q.models.size,
         placeCount: q.placeNames.size,
       }))
@@ -241,13 +252,77 @@ export function loadDataset({
     return a.displayName.localeCompare(b.displayName, 'ko');
   });
 
+  // 4) 질문별 추천 장소 목록 구성 (places.csv에 있는 장소만 포함)
+  const citiesByRegion = new Map(cities.map((c) => [c.region, c]));
+  const questionPlacesMap = new Map(questions.map((q) => [q.slug, new Map()]));
+  let weekPlacesNotInCsv = 0;
+  let weekPairsSkippedNoPlace = 0;
+
+  for (const wp of Array.isArray(week.places) ? week.places : []) {
+    if (!wp || !wp.name) continue;
+    const regionSet = placeToRegions.get(wp.name);
+    const mappedCities = regionSet
+      ? Array.from(regionSet)
+          .map((reg) => citiesByRegion.get(reg))
+          .filter(Boolean)
+      : [];
+    if (mappedCities.length === 0) {
+      weekPlacesNotInCsv++;
+      weekPairsSkippedNoPlace += (wp.mentions || []).filter(
+        (m) => m && m.question && questionPlacesMap.has(m.question)
+      ).length;
+      continue;
+    }
+
+    for (const m of wp.mentions || []) {
+      if (!m || !m.question) continue;
+      const qPlaceMap = questionPlacesMap.get(m.question);
+      if (!qPlaceMap) continue;
+      const modelSet = new Set();
+      for (const mod of m.models || []) {
+        if (mod) modelSet.add(mod);
+      }
+      if (!qPlaceMap.has(wp.name)) {
+        qPlaceMap.set(wp.name, {
+          name: wp.name,
+          slug: wp.slug || wp.name,
+          models: modelSet,
+          cities: mappedCities,
+        });
+      } else {
+        const existing = qPlaceMap.get(wp.name);
+        for (const mod of modelSet) existing.models.add(mod);
+      }
+    }
+  }
+
+  const enrichedQuestions = questions.map((q) => {
+    const qPlaceMap = questionPlacesMap.get(q.slug) || new Map();
+    const places = Array.from(qPlaceMap.values())
+      .map((entry) => ({
+        name: entry.name,
+        slug: entry.slug,
+        modelCount: entry.models.size,
+        cities: entry.cities,
+      }))
+      .sort((a, b) => {
+        if (b.modelCount !== a.modelCount) return b.modelCount - a.modelCount;
+        return a.name.localeCompare(b.name, 'ko');
+      });
+    return {
+      slug: q.slug,
+      text: q.text,
+      places,
+    };
+  });
+
   return {
     sourceUrl,
     weekStart,
     models,
     modelsCount,
-    questions,
-    questionsCount: questions.length,
+    questions: enrichedQuestions,
+    questionsCount: enrichedQuestions.length,
     marketTalk,
     marketTalkText,
     findingShortText,
@@ -259,6 +334,8 @@ export function loadDataset({
       totalRows: placesTotalRows,
       skippedRows: placesSkippedRows,
       unmatchedRows: placesUnmatchedRows,
+      weekPlacesNotInCsv,
+      weekPairsSkippedNoPlace,
     },
     cities,
   };
@@ -286,12 +363,14 @@ function writeFileEnsuringDir(filePath, content) {
   fs.writeFileSync(filePath, content, 'utf8');
 }
 
-function buildSitemapXml({ siteUrl, basePath, dates, cities }) {
+function buildSitemapXml({ siteUrl, basePath, dates, cities, questions = [] }) {
   const origin = `${siteUrl}${basePath}`;
   const urls = [
     `${origin}/`,
     ...dates.map((d) => `${origin}/d/${d}/`),
     ...cities.map((c) => `${origin}/city/${c.slug}/`),
+    `${origin}/q/`,
+    ...questions.map((q) => `${origin}/q/${q.slug}/`),
   ];
   const entries = urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -340,7 +419,7 @@ export function generateSiteFiles({
 
   // 1) CSS (글꼴 주소에 BASE_PATH 반영) 및 JS 자산
   const cssRaw = fs.readFileSync(path.join(__dirname, 'src/style.css'), 'utf8');
-  const cssBuilt = cssRaw.replace(/url\((['"]?)\/fonts\//g, `url($1${basePath}/fonts/`);
+  const cssBuilt = buildInlineCss(cssRaw, basePath);
   files.set('style.css', cssBuilt);
 
   files.set('favicon.svg', fs.readFileSync(path.join(__dirname, 'src/favicon.svg'), 'utf8'));
@@ -377,6 +456,10 @@ export function generateSiteFiles({
           address: m.address,
           parking: m.parking,
         };
+        if (Number.isFinite(m.lat) && Number.isFinite(m.lon)) {
+          entry.lat = m.lat;
+          entry.lon = m.lon;
+        }
         if (m.forceCheck) {
           entry.forceCheck = true;
           entry.forceCheckReason = m.forceCheckReason || '다른 안내로 확인 안 됨';
@@ -394,6 +477,7 @@ export function generateSiteFiles({
       dateStr: todayStr,
       cities: dataset.cities,
       modelsCount: dataset.modelsCount,
+      questionsCount: dataset.questionsCount,
       weekStart: dataset.weekStart,
       sourceUrl: dataset.sourceUrl,
       dataDate: dataset.dataDate,
@@ -406,6 +490,7 @@ export function generateSiteFiles({
       marketTalk: dataset.marketTalk,
       marketTalkText: dataset.marketTalkText,
       findingShortText: dataset.findingShortText,
+      inlineCss: cssBuilt,
     })
   );
 
@@ -417,6 +502,7 @@ export function generateSiteFiles({
         dateStr,
         cities: dataset.cities,
         modelsCount: dataset.modelsCount,
+        questionsCount: dataset.questionsCount,
         weekStart: dataset.weekStart,
         sourceUrl: dataset.sourceUrl,
         dataDate: dataset.dataDate,
@@ -429,6 +515,7 @@ export function generateSiteFiles({
         marketTalk: dataset.marketTalk,
         marketTalkText: dataset.marketTalkText,
         findingShortText: dataset.findingShortText,
+        inlineCss: cssBuilt,
       })
     );
   }
@@ -454,11 +541,46 @@ export function generateSiteFiles({
         startDate,
         endDate,
         hasCityOgImage,
+        inlineCss: cssBuilt,
       })
     );
   }
 
-  // 5) 404.html, sitemap.xml, robots.txt
+  // 5) 질문 목록 (/q/) 및 질문별 정적 HTML (/q/<slug>/)
+  files.set(
+    'q/index.html',
+    renderQuestionsIndexPage({
+      questions: dataset.questions,
+      modelsCount: dataset.modelsCount,
+      weekStart: dataset.weekStart,
+      sourceUrl: dataset.sourceUrl,
+      dataDate: dataset.dataDate,
+      hasDraftNote: dataset.hasDraftNote,
+      basePath,
+      siteUrl,
+    })
+  );
+
+  for (const question of dataset.questions) {
+    files.set(
+      `q/${question.slug}/index.html`,
+      renderQuestionPage({
+        question,
+        todayStr,
+        modelsCount: dataset.modelsCount,
+        weekStart: dataset.weekStart,
+        sourceUrl: dataset.sourceUrl,
+        dataDate: dataset.dataDate,
+        hasDraftNote: dataset.hasDraftNote,
+        basePath,
+        siteUrl,
+        startDate,
+        endDate,
+      })
+    );
+  }
+
+  // 6) 404.html, sitemap.xml, robots.txt
   files.set(
     '404.html',
     renderNotFoundPage({
@@ -468,11 +590,18 @@ export function generateSiteFiles({
       hasDraftNote: dataset.hasDraftNote,
       basePath,
       siteUrl,
+      inlineCss: cssBuilt,
     })
   );
   files.set(
     'sitemap.xml',
-    buildSitemapXml({ siteUrl, basePath, dates, cities: dataset.cities })
+    buildSitemapXml({
+      siteUrl,
+      basePath,
+      dates,
+      cities: dataset.cities,
+      questions: dataset.questions,
+    })
   );
   files.set('robots.txt', buildRobotsTxt({ siteUrl, basePath }));
 
