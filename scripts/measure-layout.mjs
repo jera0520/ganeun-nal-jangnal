@@ -1,0 +1,14 @@
+// 폭 여섯에서 가로로 넘치는 것과 44px보다 낮은 누르는 곳을 셉니다(Chrome 필요).
+// node scripts/measure-layout.mjs dist /,/road/,/city/danyang/
+import {spawn} from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'
+const [dist,pages]=[process.argv[2],process.argv[3].split(',')]; const CHROME=process.env.CHROME||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
+const T={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.woff2':'font/woff2'}
+const srv=http.createServer((q,r)=>{let f=path.join(dist,decodeURIComponent(q.url.split('?')[0]));if(f.endsWith('/'))f+='index.html';fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'content-type':T[path.extname(f)]||'application/octet-stream'});r.end(b||'')})}).listen(8131)
+const ch=spawn(CHROME,['--headless=new','--disable-gpu','--remote-debugging-port=9377','--user-data-dir='+fs.mkdtempSync(path.join(os.tmpdir(),'layout-')),'about:blank'],{stdio:'ignore'})
+const end=c=>{ch.kill();srv.close();process.exit(c)}; setTimeout(()=>{console.log('시간 넘김');end(1)},55000).unref()
+let t;for(let i=0;i<40&&!t;i++){await new Promise(r=>setTimeout(r,250));try{t=(await (await fetch('http://127.0.0.1:9377/json')).json()).find(x=>x.type==='page')}catch{}}
+const ws=new WebSocket(t.webSocketDebuggerUrl);await new Promise(r=>ws.onopen=r);let id=0;const P=new Map();ws.onmessage=m=>{const d=JSON.parse(m.data);if(d.id){P.get(d.id)(d.result||d);P.delete(d.id)}}
+const cmd=(m,p={})=>new Promise(r=>{P.set(++id,r);ws.send(JSON.stringify({id,method:m,params:p}))})
+const js=(W)=>{const vis=e=>{const r=e.getBoundingClientRect(),c=getComputedStyle(e);return r.width>0&&r.height>0&&c.visibility!=='hidden'&&!e.closest('.sr-only')};let over=[];for(const e of document.querySelectorAll('main *'))if(vis(e)&&!e.closest('[aria-hidden=true]')&&e.getBoundingClientRect().right>W+0.5)over.push(e.className||e.tagName);const low=[];let n=0;for(const e of document.querySelectorAll('button,input,summary,.city-action-link,.ctrl-btn,.city-row-main,.all-city-link,.back-link,[class*=road] a,select')){if(!vis(e))continue;n++;const h=e.getBoundingClientRect().height;if(h<43.5)low.push((e.className||e.tagName)+':'+Math.round(h))}return JSON.stringify({sw:document.documentElement.scrollWidth>W,over:[...new Set(over)].slice(0,4),n,low:[...new Set(low)].slice(0,5)})}
+let bad=0,cnt=0,btn=0;for(const w of [320,360,390,430,768,1280]){await cmd('Emulation.setDeviceMetricsOverride',{width:w,height:844,deviceScaleFactor:1,mobile:w<700});for(const u of pages){await cmd('Page.navigate',{url:'http://127.0.0.1:8131'+u});await new Promise(r=>setTimeout(r,650));const r=JSON.parse((await cmd('Runtime.evaluate',{expression:'('+js+')('+w+')'})).result.value);cnt++;btn+=r.n;if(r.sw||r.over.length||r.low.length){bad++;console.log(w,u,JSON.stringify(r))}}}
+console.log(`폭 6 × 쪽 ${pages.length} = ${cnt}번, 문제 ${bad}, 누르는 곳 ${btn}개 확인`);end(0)

@@ -739,13 +739,14 @@ test('ICS 생성 검증 (31일·설 연휴 제외 및 VCALENDAR 형식)', () => 
 test('sitemap.xml, robots.txt, 404.html 생성 검증', () => {
   const sitemap = fs.readFileSync(path.join(distDir, 'sitemap.xml'), 'utf8');
   assert.ok(sitemap.includes(`<loc>${origin}/</loc>`));
+  assert.ok(sitemap.includes(`<loc>${origin}/road/</loc>`));
   assert.ok(sitemap.includes(`<loc>${origin}/city/${dataset.cities[0].slug}/</loc>`));
   assert.ok(sitemap.includes(`<loc>${origin}/q/</loc>`));
   assert.ok(sitemap.includes(`<loc>${origin}/q/${dataset.questions[0].slug}/</loc>`));
   const urlCount = (sitemap.match(/<url>/g) || []).length;
   assert.equal(
     urlCount,
-    1 + expectedRange.dates.length + dataset.cities.length + 1 + dataset.questions.length
+    1 + 1 + expectedRange.dates.length + dataset.cities.length + 1 + dataset.questions.length
   );
 
   const robots = fs.readFileSync(path.join(distDir, 'robots.txt'), 'utf8');
@@ -1794,13 +1795,11 @@ test('날짜 화면 all-ai-line 수를 다른 방법으로 다시 센 값과 비
   assert.equal(forceOnlyNext.dateStr, '2027-01-06');
 });
 
-test('첫 화면에만 「자료에서 찾은 것」 3문장(formatFindings)이 있고 숫자가 독립 계산과 일치한다', () => {
+test('첫 화면에만 「자료에서 찾은 것」 4문장(formatFindings)이 있고 숫자가 독립 계산과 일치한다', () => {
   const indexHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
   assert.ok(indexHtml.includes('자료에서 찾은 것'), '첫 화면에 자료에서 찾은 것 제목 누락');
   const findingItems = indexHtml.match(/<li class="finding-item">/g) || [];
-  assert.equal(findingItems.length, 3, '자료에서 찾은 것 항목은 3개여야 함');
   const methodLines = indexHtml.match(/<p class="finding-method">/g) || [];
-  assert.equal(methodLines.length, 3, '문장마다 어떻게 셌는지 한 줄이 있어야 함');
   assert.ok(indexHtml.includes('id="market-talk"'));
 
   // 날짜 화면(/d/<date>/)에는 자료에서 찾은 것 칸이 없어야 함
@@ -1810,24 +1809,49 @@ test('첫 화면에만 「자료에서 찾은 것」 3문장(formatFindings)이 
   );
   assert.ok(!sampleDayHtml.includes('id="findings"'), '날짜 화면에는 자료에서 찾은 것 칸이 없어야 함');
 
-  // 독립 계산으로 ②와 ③ 검증
+  // 독립 계산으로 ②(추천 시장), ③(모두 추천 여행지 + 토요일 비율), ④(모두 추천 사흘 이상 길) 검증
+  const marketPlaces = new Map();
+  for (const c of dataset.cities) {
+    for (const p of c.places || []) {
+      if (p.kind === '시장' && !marketPlaces.has(p.name)) marketPlaces.set(p.name, p);
+    }
+  }
+  const periodicMkts = Array.from(marketPlaces.values()).filter((p) => p.marketKind === 'periodic');
+  const dailyMkts = Array.from(marketPlaces.values()).filter((p) => p.marketKind === 'daily');
+  const checkMkts = Array.from(marketPlaces.values()).filter(
+    (p) => p.marketKind !== 'periodic' && p.marketKind !== 'daily'
+  );
+  if (marketPlaces.size > 0) {
+    assert.ok(
+      indexHtml.includes(
+        `AI가 추천한 시장 ${marketPlaces.size}곳 가운데 날을 정해 서는 장은 ${periodicMkts.length}곳${periodicMkts.length > 0 ? '뿐' : ''}입니다.`
+      ),
+      '② 문장 추천 시장 수 불일치'
+    );
+    for (const p of periodicMkts) {
+      assert.ok(indexHtml.includes(p.name), `② 문장에 정기시장 이름 누락: ${p.name}`);
+    }
+    if (checkMkts.length > 0) {
+      assert.ok(
+        indexHtml.includes(`${dailyMkts.length}곳은 상설시장이고 ${checkMkts.length}곳은 확인이 필요합니다.`),
+        '② 문장 상설·확인 필요 수 불일치'
+      );
+    } else {
+      assert.ok(indexHtml.includes(`${dailyMkts.length}곳은 상설시장입니다.`), '② 문장 상설 수 불일치');
+    }
+  } else {
+    assert.ok(!indexHtml.includes('AI가 추천한 시장 '), '시장이 없는 주에는 ② 문장을 빼야 함');
+  }
+
   const allAi = dataset.cities.filter((c) => c.modelCount === dataset.modelsCount);
   const withMarket = allAi.filter((c) => c.markets.length > 0);
-  const withoutMarket = allAi.length - withMarket.length;
-  assert.ok(
-    indexHtml.includes(
-      `장이 있는 곳은 ${withMarket.length}곳, 이 자료에는 장날이 없는 곳은 ${withoutMarket}곳입니다.`
-    ),
-    '② 문장 숫자 불일치'
-  );
-
   let sat = addDays(todayStr, 1);
   while (jangnal.getWeekdayInfo(sat).index !== 6) sat = addDays(sat, 1);
   let sumOpen = 0;
-  let maxOpen = -1;
-  let maxDates = [];
   let checkSats = 0;
   let known = 0;
+  let road3Plus = 0;
+  let firstRoadEx = '';
   for (let i = 0; i < 52; i++) {
     const d = addDays(sat, i * 7);
     let o = 0;
@@ -1839,25 +1863,36 @@ test('첫 화면에만 「자료에서 찾은 것」 3문장(formatFindings)이 
     }
     sumOpen += o;
     known += withMarket.length - ch;
-    if (o > maxOpen) {
-      maxOpen = o;
-      maxDates = [d];
-    } else if (o === maxOpen) {
-      maxDates.push(d);
-    }
     if (ch > 0) checkSats++;
+    const longest = jangnal.findLongestRoad(allAi, d, { limit: 1 });
+    if (longest && longest.days >= 3) {
+      road3Plus++;
+      if (!firstRoadEx) {
+        const pd = jangnal.parseDateStr(d);
+        firstRoadEx = `${pd.month}월 ${pd.day}일 ${longest.roads[0].stops.map((s) => s.city.displayName).join(' → ')}`;
+      }
+    }
   }
   const per100 = Math.round((sumOpen / known) * 100);
-  assert.ok(indexHtml.includes(`100번에 ${per100}번쯤`), `③ 비율 불일치: ${per100}`);
-  assert.ok(indexHtml.includes(`이고 ${maxOpen}곳입니다.`), `③ 최대 곳 수 불일치: ${maxOpen}`);
+  const expectedItemsCount = 2 + (marketPlaces.size > 0 ? 1 : 0) + (road3Plus > 0 ? 1 : 0);
+  assert.equal(findingItems.length, expectedItemsCount, `자료에서 찾은 것 항목은 ${expectedItemsCount}개여야 함`);
+  assert.equal(methodLines.length, expectedItemsCount, '문장마다 어떻게 셌는지 한 줄이 있어야 함');
   assert.ok(
-    indexHtml.includes(jangnal.formatKoreanDate(maxDates[0])),
-    `③ 최대 토요일 날짜 누락: ${maxDates[0]}`
+    indexHtml.includes(
+      `AI ${dataset.modelsCount}곳이 모두 추천한 여행지 ${allAi.length}곳 가운데 이 자료에 장날이 있는 곳은 ${withMarket.length}곳이고, 아무 토요일에나 가면 장날을 만나는 것은 100번에 ${per100}번쯤입니다.`
+    ),
+    `③ 문장 불일치: ${per100}`
   );
   assert.ok(
     indexHtml.includes(`(토요일 ${checkSats}번)`),
     `③ 확인 필요 토요일 횟수 불일치: ${checkSats}`
   );
+  if (road3Plus > 0) {
+    assert.ok(
+      indexHtml.includes(`토요일 52번 가운데 ${road3Plus}번은 사흘 내내 장날인 길이 있습니다. 예: ${firstRoadEx}.`),
+      `④ 문장 불일치: ${road3Plus} / ${firstRoadEx}`
+    );
+  }
 });
 
 test('안쪽 링크가 모두 실제 있는 dist 파일을 가리킨다', () => {

@@ -46,7 +46,7 @@ jobs:
         run: echo "::warning::GenRank API에서 새 자료를 받지 못해 지난주 자료로 만듭니다."
 
       - name: Build and test site (local address)
-        run: node build.mjs && node test.mjs
+        run: node build.mjs && node test.mjs && node test_road.mjs && node test_more.mjs
 
       - name: Compute BASE_PATH and SITE_URL
         run: |

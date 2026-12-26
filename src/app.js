@@ -39,6 +39,20 @@
     return basePath + '/city/' + encodeURIComponent(slug) + '/';
   }
 
+  function getLocalStorageSafe() {
+    try {
+      return window.localStorage || null;
+    } catch {
+      return null;
+    }
+  }
+
+  const validCitySlugs = new Set(
+    (DATA.cities || []).map(function (c) {
+      return c.slug;
+    })
+  );
+
   // ==================== 일력 첫 화면 / 날짜 화면 ====================
   if (pageType === 'day') {
     const sheet = document.getElementById('calendar-sheet');
@@ -49,12 +63,16 @@
     const elLunar = document.getElementById('sheet-lunar');
     const elTitle = document.getElementById('section-title');
     const elAllAiLine = document.getElementById('all-ai-line');
+    const elDayRoadBox = document.getElementById('day-road-box');
+    const elDayRoadTitle = document.getElementById('day-road-title');
+    const elDayRoadRoute = document.getElementById('day-road-route');
     const elAreaFilter = document.getElementById('area-filter');
     const elStaleNotice = document.getElementById('stale-notice');
     const elNotice = document.getElementById('day-notice');
     const elIcsStatus = document.getElementById('day-ics-status');
     const elList = document.getElementById('city-list');
     const elMoreWrap = document.getElementById('more-cities-wrap');
+    const elSavedBox = document.getElementById('saved-cities-box');
     const elMarketSection = elList && elList.closest ? elList.closest('.market-section') : null;
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
@@ -104,6 +122,62 @@
         elStaleNotice.textContent = staleMsg;
         elStaleNotice.classList.remove('is-hidden');
       }
+    }
+
+    function renderSavedCitiesBox(dateStr) {
+      if (!isHome || !elSavedBox || !J.readSavedCities || !J.getSavedCitiesSummary) return;
+      const saved = J.readSavedCities(getLocalStorageSafe(), validCitySlugs);
+      if (saved.blocked) {
+        elSavedBox.innerHTML =
+          '<p class="saved-cities-empty">이 브라우저에는 저장할 수 없습니다.</p>';
+        return;
+      }
+      const entries = J.getSavedCitiesSummary(DATA.cities, saved.slugs, dateStr);
+      if (entries.length === 0) {
+        elSavedBox.innerHTML =
+          '<p class="saved-cities-empty">여행지 화면에서 「내 여행지로 두기」를 누르면, 다음 장날까지 며칠 남았는지 여기서 세어 드립니다.</p>';
+        return;
+      }
+      const rows = entries
+        .map(function (entry) {
+          const name = entry.city.displayName || entry.city.region;
+          const whenCls =
+            entry.status === 'open' && entry.offsetDays === 0
+              ? 'saved-city-when is-today'
+              : 'saved-city-when';
+          return (
+            '<li class="saved-cities-item">' +
+            '<a class="saved-city-link" href="' +
+            escapeHtml(cityUrl(entry.slug)) +
+            '">' +
+            '<span class="saved-city-name">' +
+            escapeHtml(name) +
+            '</span>' +
+            '<span class="' +
+            whenCls +
+            '">' +
+            escapeHtml(entry.whenText) +
+            '</span>' +
+            '</a>' +
+            '</li>'
+          );
+        })
+        .join('');
+      elSavedBox.innerHTML =
+        '<p class="saved-cities-label">내 여행지</p>' +
+        '<ul class="saved-cities-list">' +
+        rows +
+        '</ul>';
+    }
+
+    renderSavedCitiesBox(initialDate);
+    if (isHome && elSavedBox) {
+      window.addEventListener('pageshow', function () {
+        renderSavedCitiesBox(J.getTodayKST());
+      });
+      window.addEventListener('storage', function () {
+        renderSavedCitiesBox(J.getTodayKST());
+      });
     }
 
     function syncAreaButtons() {
@@ -237,6 +311,24 @@
             '" target="_blank" rel="noopener noreferrer">지도</a>'
         );
       }
+      const topQuestion =
+        firstPlace && J.pickPlaceTopQuestion
+          ? J.pickPlaceTopQuestion(firstPlace, currentDate, DATA.questionTexts || null)
+          : null;
+      if (topQuestion) {
+        const qHref =
+          'https://www.genrank.com/ko-kr/q/' + encodeURIComponent(topQuestion.slug);
+        const qLabel = topQuestion.text || topQuestion.slug;
+        actionLinks.push(
+          '<a class="city-action-link city-question-link" href="' +
+            escapeHtml(qHref) +
+            '" target="_blank" rel="noopener noreferrer" aria-label="' +
+            escapeHtml(qLabel) +
+            '" title="' +
+            escapeHtml(qLabel) +
+            '">AI에 물은 질문</a>'
+        );
+      }
       const actionsHtml =
         actionLinks.length > 0
           ? '<div class="city-row-actions">' + actionLinks.join('') + '</div>'
@@ -349,6 +441,23 @@
           DATA.modelsCount,
           dateStr
         );
+      }
+
+      if (elDayRoadBox && J.getDayRoadBanner) {
+        const banner = J.getDayRoadBanner(DATA.cities, dateStr);
+        if (banner) {
+          elDayRoadBox.setAttribute(
+            'href',
+            basePath + '/road/?from=' + dateStr + '&days=' + banner.days
+          );
+          if (elDayRoadTitle) elDayRoadTitle.textContent = banner.headline;
+          if (elDayRoadRoute) elDayRoadRoute.textContent = banner.routeText;
+          elDayRoadBox.classList.remove('is-hidden');
+        } else {
+          elDayRoadBox.setAttribute('href', basePath + '/road/');
+          if (elDayRoadTitle) elDayRoadTitle.textContent = J.DAY_ROAD_EMPTY.headline;
+          if (elDayRoadRoute) elDayRoadRoute.textContent = J.DAY_ROAD_EMPTY.routeText;
+        }
       }
 
       syncAreaButtons();
@@ -741,5 +850,660 @@
         }
       });
     }
+
+    const btnSaveCity = document.getElementById('btn-save-city');
+    const saveCityStatus = document.getElementById('save-city-status');
+    if (btnSaveCity && J.readSavedCities && J.toggleSavedCity) {
+      function syncSaveCityButton(savedState, message, isError) {
+        btnSaveCity.setAttribute('aria-pressed', savedState ? 'true' : 'false');
+        btnSaveCity.textContent = savedState ? '내 여행지에서 빼기' : '내 여행지로 두기';
+        if (saveCityStatus) {
+          if (typeof message === 'string') {
+            saveCityStatus.textContent = message;
+          }
+          if (saveCityStatus.classList && saveCityStatus.classList.toggle) {
+            saveCityStatus.classList.toggle('is-error', Boolean(isError));
+          }
+        }
+      }
+
+      const initSaved = J.readSavedCities(getLocalStorageSafe(), validCitySlugs);
+      if (initSaved.blocked) {
+        syncSaveCityButton(false, '이 브라우저에는 저장할 수 없습니다.', true);
+      } else {
+        const isSaved = initSaved.slugs.indexOf(city.slug) >= 0;
+        syncSaveCityButton(isSaved, '최대 5곳, 이 휴대폰에만 남습니다.', false);
+      }
+
+      btnSaveCity.addEventListener('click', function () {
+        const res = J.toggleSavedCity(getLocalStorageSafe(), city.slug, validCitySlugs);
+        syncSaveCityButton(res.saved, res.message, !res.ok);
+      });
+    }
+  }
+
+  // ==================== 장돌뱅이 길 (/road/) ====================
+  if (pageType === 'road') {
+    const elTitleDays = document.getElementById('road-title-days');
+    const elTitleLine2 = document.getElementById('road-title-line2');
+    const elLead = document.getElementById('road-lead');
+    const elForm = document.getElementById('road-controls');
+    const elDaysGroup = document.getElementById('road-days-group');
+    const elDateInput = document.getElementById('road-date-input');
+    const elAreaSelect = document.getElementById('road-area-select');
+    const elBody = document.getElementById('road-body');
+    const elAreasList = document.getElementById('road-areas-list');
+
+    const defaultFrom =
+      body.dataset.from || (J.getNextSaturday ? J.getNextSaturday(J.getTodayKST()) : J.getTodayKST());
+    const parsedDefaultDays = Number(body.dataset.days);
+    const defaultDays =
+      Array.isArray(J.ROAD_DAYS) && J.ROAD_DAYS.includes(parsedDefaultDays)
+        ? parsedDefaultDays
+        : null;
+
+    function roadUrl(from, days, area, idx) {
+      return (
+        basePath +
+        '/road/?from=' +
+        encodeURIComponent(from) +
+        '&days=' +
+        encodeURIComponent(String(days)) +
+        '&area=' +
+        encodeURIComponent(area) +
+        '&i=' +
+        encodeURIComponent(String(idx))
+      );
+    }
+
+    function readParamsFromSearch(searchStr) {
+      try {
+        const params = new URLSearchParams(searchStr || '');
+        return {
+          from: params.get('from'),
+          days: params.get('days'),
+          area: params.get('area'),
+          i: params.get('i'),
+        };
+      } catch {
+        return {};
+      }
+    }
+
+    let currentState = null;
+
+    function setRoadStatus(message, isError) {
+      const elStatus = document.getElementById('road-action-status');
+      if (!elStatus) return;
+      elStatus.textContent = message || '';
+      if (elStatus.classList && elStatus.classList.toggle) {
+        elStatus.classList.toggle('is-error', Boolean(isError && message));
+      }
+    }
+
+    function renderRoadBodyHtml(state) {
+      const pFrom = J.parseDateStr(state.from);
+      const fromMd = pFrom ? pFrom.month + '월 ' + pFrom.day + '일' : state.from;
+      const daysLabel = J.formatRoadDaysLabel(state.days);
+      const areaLabel = J.getAreaLabel(state.area);
+
+      if (state.road) {
+        const parts = [];
+        for (let idx = 0; idx < state.road.stops.length; idx++) {
+          const stop = state.road.stops[idx];
+          if (idx > 0) {
+            const prevStop = state.road.stops[idx - 1];
+            const dirUrl = J.buildKakaoDirectionUrl(prevStop, stop);
+            parts.push(
+              '<li class="road-leg">' +
+                '<span class="road-leg-dist">↓ ' +
+                Math.round(stop.km) +
+                'km</span>' +
+                '<a class="city-action-link road-leg-dir" href="' +
+                escapeHtml(dirUrl) +
+                '" target="_blank" rel="noopener noreferrer">길 찾기</a>' +
+                '</li>'
+            );
+          }
+          const p = J.parseDateStr(stop.dateStr);
+          const prevP = idx > 0 ? J.parseDateStr(state.road.stops[idx - 1].dateStr) : null;
+          const wd = J.getWeekdayInfo(stop.dateStr);
+          const tone = J.getDateTone(stop.dateStr);
+          const href = cityUrl(stop.city.slug);
+          const mapUrl = J.buildMapUrl(stop.city.region, stop.market);
+          const placesSummary = J.formatDayPlacesSummary(stop.city.places || [], stop.dateStr);
+          const showMonth = idx > 0 && prevP && p && p.month !== prevP.month;
+          const firstPlace = placesSummary.firstPlace || null;
+          const topQuestion = firstPlace
+            ? J.pickPlaceTopQuestion(firstPlace, stop.dateStr, DATA.questionTexts || null)
+            : null;
+          const qLabel = topQuestion ? topQuestion.text || topQuestion.slug : '';
+
+          parts.push(
+            '<li class="road-stop">' +
+              '<div class="road-stop-date tone-' +
+              tone +
+              '">' +
+              (showMonth ? '<span class="road-day-month">' + p.month + '월</span>' : '') +
+              '<span class="road-day-num">' +
+              (p ? p.day : '') +
+              '</span>' +
+              '<span class="road-day-wd">' +
+              escapeHtml(wd.long) +
+              '</span>' +
+              '</div>' +
+              '<div class="road-stop-body">' +
+              '<a class="road-city-link" href="' +
+              escapeHtml(href) +
+              '">' +
+              escapeHtml(stop.city.displayName || stop.city.region) +
+              '</a>' +
+              '<p class="road-market-name">' +
+              escapeHtml(stop.market.name) +
+              '</p>' +
+              (placesSummary.text
+                ? '<p class="road-places">' + escapeHtml(placesSummary.text) + '</p>'
+                : '') +
+              '<div class="road-stop-actions">' +
+              '<a class="city-action-link road-map-link" href="' +
+              escapeHtml(mapUrl) +
+              '" target="_blank" rel="noopener noreferrer">지도</a>' +
+              (topQuestion
+                ? '<a class="city-action-link road-question-link" href="' +
+                  escapeHtml('https://www.genrank.com/ko-kr/q/' + encodeURIComponent(topQuestion.slug)) +
+                  '" target="_blank" rel="noopener noreferrer" aria-label="' +
+                  escapeHtml(qLabel) +
+                  '" title="' +
+                  escapeHtml(qLabel) +
+                  '">AI에 물은 질문</a>'
+                : '') +
+              '</div>' +
+              '</div>' +
+              '</li>'
+          );
+        }
+
+        let altHtml = '';
+        if (state.altRoads && state.altRoads.length > 0) {
+          const altItems = state.altRoads
+            .map(function (entry) {
+              const href = roadUrl(state.from, state.days, state.area, entry.index);
+              return (
+                '<li class="road-alt-item">' +
+                '<a class="road-alt-link" href="' +
+                escapeHtml(href) +
+                '" data-road-from="' +
+                escapeHtml(state.from) +
+                '" data-road-days="' +
+                state.days +
+                '" data-road-area="' +
+                escapeHtml(state.area) +
+                '" data-road-i="' +
+                entry.index +
+                '">' +
+                '<span class="road-alt-chain">' +
+                escapeHtml(J.formatRoadChain(entry.road)) +
+                '</span>' +
+                '<span class="road-alt-km">' +
+                Math.round(entry.road.totalKm) +
+                'km</span>' +
+                '</a>' +
+                '</li>'
+              );
+            })
+            .join('');
+          altHtml =
+            '<section class="road-alt-section" aria-labelledby="road-alt-heading">' +
+            '<h2 class="sub-heading" id="road-alt-heading">다른 길</h2>' +
+            '<ul class="road-alt-list">' +
+            altItems +
+            '</ul>' +
+            '</section>';
+        }
+
+        return (
+          '<ol class="road-stops" id="road-stops">' +
+          parts.join('') +
+          '</ol>' +
+          '<div class="road-actions">' +
+          '<button type="button" class="action-btn road-primary-btn" id="btn-road-ics">이 길을 달력에 넣기</button>' +
+          '<button type="button" class="road-secondary-btn" id="btn-road-share">이 길 보내기</button>' +
+          '<p class="ics-live" id="road-action-status" aria-live="polite"></p>' +
+          '</div>' +
+          altHtml
+        );
+      }
+
+      const fb = state.fallback || {};
+      const reasonHtml = fb.checkNote
+        ? '<p class="road-empty-reason">' + escapeHtml(fb.checkNote) + '</p>'
+        : '';
+      let suggestHtml = '';
+      if (fb.sameDayShorter) {
+        const sug = fb.sameDayShorter;
+        const href = roadUrl(sug.dateStr, sug.days, sug.area, 0);
+        const lbl =
+          '같은 날 ' +
+          J.formatRoadDaysLabel(sug.days) +
+          ' 길 보기 (' +
+          J.formatRoadChain(sug.road) +
+          ', ' +
+          Math.round(sug.road.totalKm) +
+          'km)';
+        suggestHtml =
+          '<a class="road-suggest-link" href="' +
+          escapeHtml(href) +
+          '" data-road-from="' +
+          escapeHtml(sug.dateStr) +
+          '" data-road-days="' +
+          sug.days +
+          '" data-road-area="' +
+          escapeHtml(sug.area) +
+          '" data-road-i="0">' +
+          escapeHtml(lbl) +
+          '</a>';
+      } else if (fb.nextAvailable) {
+        const sug = fb.nextAvailable;
+        const sp = J.parseDateStr(sug.dateStr);
+        const sugMd = sp ? sp.month + '월 ' + sp.day + '일' : sug.dateStr;
+        const href = roadUrl(sug.dateStr, sug.days, sug.area, 0);
+        const lbl =
+          sugMd +
+          ' ' +
+          J.formatRoadDaysLabel(sug.days) +
+          ' 길 보기 (' +
+          J.formatRoadChain(sug.road) +
+          ', ' +
+          Math.round(sug.road.totalKm) +
+          'km)';
+        suggestHtml =
+          '<a class="road-suggest-link" href="' +
+          escapeHtml(href) +
+          '" data-road-from="' +
+          escapeHtml(sug.dateStr) +
+          '" data-road-days="' +
+          sug.days +
+          '" data-road-area="' +
+          escapeHtml(sug.area) +
+          '" data-road-i="0">' +
+          escapeHtml(lbl) +
+          '</a>';
+      } else if (state.area !== 'all') {
+        const href = roadUrl(state.from, state.days, 'all', 0);
+        suggestHtml =
+          '<a class="road-suggest-link" href="' +
+          escapeHtml(href) +
+          '" data-road-from="' +
+          escapeHtml(state.from) +
+          '" data-road-days="' +
+          state.days +
+          '" data-road-area="all" data-road-i="0">같은 날 전국에서 떠나는 길 찾기</a>';
+      }
+
+      return (
+        '<div class="road-empty">' +
+        '<p class="road-empty-msg">' +
+        escapeHtml(
+          fromMd + '에 ' + areaLabel + '에서 떠나는 ' + daysLabel + ' 길은 찾지 못했습니다.'
+        ) +
+        '</p>' +
+        reasonHtml +
+        suggestHtml +
+        '</div>'
+      );
+    }
+
+    function renderOtherAreasHtml(state) {
+      const areas = J.getRegionAreas ? J.getRegionAreas() : [];
+      return areas
+        .filter(function (a) {
+          return a.id !== state.area;
+        })
+        .map(function (a) {
+          const longest = J.findLongestRoad(DATA.cities, state.from, {
+            area: a.id,
+            limit: 1,
+          });
+          if (longest && longest.roads && longest.roads.length > 0) {
+            const r = longest.roads[0];
+            const href = roadUrl(state.from, longest.days, a.id, 0);
+            return (
+              '<li class="road-area-item">' +
+              '<a class="road-area-link" href="' +
+              escapeHtml(href) +
+              '" data-road-from="' +
+              escapeHtml(state.from) +
+              '" data-road-days="' +
+              longest.days +
+              '" data-road-area="' +
+              escapeHtml(a.id) +
+              '" data-road-i="0">' +
+              '<span class="road-area-name">' +
+              escapeHtml(a.label) +
+              '</span>' +
+              '<span class="road-area-detail">' +
+              '<span class="road-area-chain">' +
+              escapeHtml(J.formatRoadChain(r)) +
+              '</span>' +
+              '<span class="road-area-meta">' +
+              escapeHtml(
+                J.formatRoadDaysLabel(longest.days) + ' · ' + Math.round(r.totalKm) + 'km'
+              ) +
+              '</span>' +
+              '</span>' +
+              '</a>' +
+              '</li>'
+            );
+          }
+          return (
+            '<li class="road-area-item">' +
+            '<div class="road-area-empty">' +
+            '<span class="road-area-name">' +
+            escapeHtml(a.label) +
+            '</span>' +
+            '<span class="road-area-none">이날 떠나는 길을 찾지 못했습니다</span>' +
+            '</div>' +
+            '</li>'
+          );
+        })
+        .join('');
+    }
+
+    function renderRoad(rawParams, historyMode) {
+      const state = J.resolveRoadState(DATA.cities, rawParams, {
+        defaultFrom: defaultFrom,
+        defaultDays: defaultDays,
+      });
+      currentState = state;
+      body.dataset.from = state.from;
+      body.dataset.days = String(state.days);
+      body.dataset.area = state.area;
+      body.dataset.i = String(state.i);
+
+      const pFrom = J.parseDateStr(state.from);
+      const fromMd = pFrom ? pFrom.month + '월 ' + pFrom.day + '일' : state.from;
+      const daysLabel = J.formatRoadDaysLabel(state.days);
+      const areaLabel = J.getAreaLabel(state.area);
+
+      if (elTitleDays) {
+        elTitleDays.textContent = daysLabel + (state.road ? ' 동안' : ' 길은');
+        if (elTitleLine2) elTitleLine2.textContent = state.road ? '날마다 장날' : '없는 날';
+      }
+      if (elLead) {
+        elLead.textContent = state.road
+          ? fromMd +
+            '부터, ' +
+            areaLabel +
+            '에서 떠나는 장돌뱅이 길. 시장 사이 직선거리로 모두 ' +
+            Math.round(state.road.totalKm) +
+            'km.'
+          : fromMd + '부터, ' + areaLabel + '에서 떠나는 ' + daysLabel + ' 길.';
+      }
+      if (elDaysGroup) {
+        const btns = elDaysGroup.querySelectorAll('.road-days-btn');
+        for (let k = 0; k < btns.length; k++) {
+          const btn = btns[k];
+          btn.setAttribute(
+            'aria-pressed',
+            Number(btn.dataset.days) === state.days ? 'true' : 'false'
+          );
+        }
+      }
+      if (elDateInput && elDateInput.value !== state.from) {
+        elDateInput.value = state.from;
+      }
+      if (elAreaSelect && elAreaSelect.value !== state.area) {
+        elAreaSelect.value = state.area;
+      }
+      if (elBody) {
+        elBody.innerHTML = renderRoadBodyHtml(state);
+      }
+      if (elAreasList) {
+        elAreasList.innerHTML = renderOtherAreasHtml(state);
+      }
+
+      document.title =
+        (state.road ? daysLabel + ' 동안 날마다 장날' : '장돌뱅이 길') + ' — 가는 날이 장날';
+
+      if (window.location.protocol !== 'file:') {
+        try {
+          const nextUrl = roadUrl(state.from, state.days, state.area, state.i);
+          if (historyMode === 'push') {
+            window.history.pushState(
+              { from: state.from, days: state.days, area: state.area, i: state.i },
+              '',
+              nextUrl
+            );
+          } else if (historyMode === 'replace') {
+            window.history.replaceState(
+              { from: state.from, days: state.days, area: state.area, i: state.i },
+              '',
+              window.location.href
+            );
+          }
+        } catch {
+          // 정적 경로 제약 시 무시
+        }
+      }
+    }
+
+    function downloadCurrentRoadICS() {
+      const failMsg = '달력 파일을 만들지 못했습니다.';
+      if (!currentState || !currentState.road || !J.buildRoadICS) {
+        setRoadStatus(failMsg, true);
+        return false;
+      }
+      try {
+        const icsText = J.buildRoadICS(currentState.road, { area: currentState.area });
+        if (!icsText || icsText.indexOf('BEGIN:VEVENT') === -1) {
+          setRoadStatus(failMsg, true);
+          return false;
+        }
+        const blob = new Blob([icsText], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download =
+          'jangnal-road-' +
+          currentState.from +
+          '-' +
+          currentState.days +
+          'd-' +
+          currentState.area +
+          '.ics';
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1000);
+        const p = J.parseDateStr(currentState.from);
+        const md = p ? p.month + '월 ' + p.day + '일' : currentState.from;
+        setRoadStatus(
+          md +
+            '부터 ' +
+            J.formatRoadDaysLabel(currentState.days) +
+            ' 장돌뱅이 길(.ics)을 내려받았습니다.',
+          false
+        );
+        return true;
+      } catch {
+        setRoadStatus(failMsg, true);
+        return false;
+      }
+    }
+
+    function getShareableUrl() {
+      if (!currentState) return window.location.href;
+      const rel = roadUrl(
+        currentState.from,
+        currentState.days,
+        currentState.area,
+        currentState.i
+      );
+      try {
+        return new URL(rel, window.location.href).href;
+      } catch {
+        return rel;
+      }
+    }
+
+    function shareCurrentRoad() {
+      if (!currentState || !currentState.road) return;
+      const shareUrl = getShareableUrl();
+      const daysLabel = J.formatRoadDaysLabel(currentState.days);
+      const chain = J.formatRoadChain(currentState.road);
+      const shareTitle = daysLabel + ' 동안 날마다 장날 — 가는 날이 장날';
+      const shareText = chain + ', ' + Math.round(currentState.road.totalKm) + 'km';
+
+      function showTextFallback() {
+        setRoadStatus('아래 주소를 복사해 보내세요: ' + shareUrl, false);
+      }
+
+      function tryClipboard() {
+        if (
+          navigator.clipboard &&
+          typeof navigator.clipboard.writeText === 'function'
+        ) {
+          Promise.resolve(navigator.clipboard.writeText(shareUrl)).then(
+            function () {
+              setRoadStatus('길 주소를 복사했습니다.', false);
+            },
+            function () {
+              showTextFallback();
+            }
+          );
+        } else {
+          showTextFallback();
+        }
+      }
+
+      if (typeof navigator.share === 'function') {
+        Promise.resolve(
+          navigator.share({ title: shareTitle, text: shareText, url: shareUrl })
+        ).then(
+          function () {
+            setRoadStatus('길을 보냈습니다.', false);
+          },
+          function (err) {
+            if (err && err.name === 'AbortError') return;
+            tryClipboard();
+          }
+        );
+      } else {
+        tryClipboard();
+      }
+    }
+
+    if (elForm) {
+      elForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+      });
+    }
+
+    if (elDaysGroup) {
+      elDaysGroup.addEventListener('click', function (e) {
+        const btn =
+          e.target && e.target.closest ? e.target.closest('.road-days-btn') : null;
+        if (!btn || !currentState) return;
+        const nextDays = Number(btn.dataset.days);
+        if (!nextDays || nextDays === currentState.days) return;
+        renderRoad(
+          {
+            from: currentState.from,
+            days: nextDays,
+            area: currentState.area,
+            i: 0,
+          },
+          'push'
+        );
+      });
+    }
+
+    if (elDateInput) {
+      elDateInput.addEventListener('change', function () {
+        if (!currentState) return;
+        if (elDateInput.value && J.parseDateStr(elDateInput.value)) {
+          renderRoad(
+            {
+              from: elDateInput.value,
+              days: currentState.days,
+              area: currentState.area,
+              i: 0,
+            },
+            'push'
+          );
+        }
+      });
+    }
+
+    if (elAreaSelect) {
+      elAreaSelect.addEventListener('change', function () {
+        if (!currentState) return;
+        renderRoad(
+          {
+            from: currentState.from,
+            days: currentState.days,
+            area: elAreaSelect.value,
+            i: 0,
+          },
+          'push'
+        );
+      });
+    }
+
+    function handleRoadLinkClick(e) {
+      const link =
+        e.target && e.target.closest
+          ? e.target.closest('.road-alt-link, .road-suggest-link, .road-area-link')
+          : null;
+      if (!link) return;
+      e.preventDefault();
+      renderRoad(
+        {
+          from: link.dataset.roadFrom,
+          days: link.dataset.roadDays,
+          area: link.dataset.roadArea,
+          i: link.dataset.roadI || '0',
+        },
+        'push'
+      );
+    }
+
+    if (elBody) {
+      elBody.addEventListener('click', function (e) {
+        const icsBtn =
+          e.target && e.target.closest ? e.target.closest('#btn-road-ics') : null;
+        if (icsBtn) {
+          e.preventDefault();
+          downloadCurrentRoadICS();
+          return;
+        }
+        const shareBtn =
+          e.target && e.target.closest ? e.target.closest('#btn-road-share') : null;
+        if (shareBtn) {
+          e.preventDefault();
+          shareCurrentRoad();
+          return;
+        }
+        handleRoadLinkClick(e);
+      });
+    }
+
+    if (elAreasList) {
+      elAreasList.addEventListener('click', handleRoadLinkClick);
+    }
+
+    window.addEventListener('popstate', function (e) {
+      const st = e.state;
+      const params =
+        st && st.from
+          ? st
+          : readParamsFromSearch(window.location.search);
+      renderRoad(params, null);
+    });
+
+    const initialParams = readParamsFromSearch(window.location.search);
+    renderRoad(initialParams, 'replace');
   }
 })();

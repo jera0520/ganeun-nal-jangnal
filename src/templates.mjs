@@ -2,8 +2,12 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  DAY_ROAD_EMPTY,
+  ROAD_DAYS,
   addDays,
+  buildKakaoDirectionUrl,
   buildMapUrl,
+  findLongestRoad,
   formatAllAiDayLine,
   formatCheckDaysNote,
   formatCityICSExcludedNote,
@@ -11,20 +15,27 @@ import {
   formatFindings,
   formatKoreanDate,
   formatKoreanWeek,
+  formatRoadChain,
+  formatRoadDaysLabel,
+  getAreaLabel,
   getCheckDaysBefore,
   getCityICSExcludedCheckDays,
   getDateTone,
   getDayCitiesSummary,
   getDayNotice,
+  getDayRoadBanner,
   isQuietNotice,
   getHolidayInfo,
   getLunarDate,
   getNearestMarketRegions,
   getNextMarketDay,
+  getNextSaturday,
   getRegionAreas,
   getTenDayStrip,
   getWeekdayInfo,
   parseDateStr,
+  resolveRoadState,
+  pickPlaceTopQuestion,
 } from './jangnal.mjs';
 
 const __templatesDir = path.dirname(fileURLToPath(import.meta.url));
@@ -125,8 +136,20 @@ export function renderDayPage({
   marketTalk = null,
   marketTalkText = '',
   findingShortText = '',
+  questionTexts = null,
   inlineCss,
 }) {
+  const effectiveQuestionTexts =
+    questionTexts ||
+    (() => {
+      const map = {};
+      for (const c of cities || []) {
+        for (const q of c.questions || []) {
+          if (q && q.slug && q.text && !map[q.slug]) map[q.slug] = q.text;
+        }
+      }
+      return map;
+    })();
   const parsed = parseDateStr(dateStr);
   const wd = getWeekdayInfo(dateStr);
   const lunar = getLunarDate(dateStr);
@@ -134,6 +157,10 @@ export function renderDayPage({
   const tone = getDateTone(dateStr);
   const summary = getDayCitiesSummary(cities, dateStr);
   const notice = getDayNotice(dateStr, summary);
+  const dayRoad = getDayRoadBanner(cities, dateStr);
+  const dayRoadHref = dayRoad
+    ? withBase(basePath, `/road/?from=${dateStr}&days=${dayRoad.days}`)
+    : withBase(basePath, '/road/');
 
   const prevDate = addDays(dateStr, -1);
   const nextDate = addDays(dateStr, 1);
@@ -221,6 +248,16 @@ export function renderDayPage({
     if (mapUrl) {
       actionLinks.push(
         `<a class="city-action-link city-map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">지도</a>`
+      );
+    }
+    const topQuestion = firstPlace
+      ? pickPlaceTopQuestion(firstPlace, dateStr, effectiveQuestionTexts)
+      : null;
+    if (topQuestion) {
+      const qHref = `https://www.genrank.com/ko-kr/q/${encodeURIComponent(topQuestion.slug)}`;
+      const qLabel = topQuestion.text || topQuestion.slug;
+      actionLinks.push(
+        `<a class="city-action-link city-question-link" href="${escapeHtml(qHref)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(qLabel)}" title="${escapeHtml(qLabel)}">AI에 물은 질문</a>`
       );
     }
     const actionsHtml =
@@ -352,6 +389,12 @@ ${findingItemsHtml}
     bottomFindingsHtml = `\n          <p class="market-talk-note" id="market-talk">${escapeHtml(marketTalkText + extraDetail)}${qLinkHtml}</p>`;
   }
 
+  const savedCitiesHtml = isHome
+    ? `\n          <section class="saved-cities-box" id="saved-cities-box" aria-label="내 여행지">
+            <p class="saved-cities-empty">여행지 화면에서 「내 여행지로 두기」를 누르면, 다음 장날까지 며칠 남았는지 여기서 세어 드립니다.</p>
+          </section>`
+    : '';
+
   return `<!doctype html>
 <html lang="ko">
 ${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
@@ -367,7 +410,7 @@ ${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss
           <div class="sheet-top-meta">
             <p class="sheet-brand">가는 날이 장날</p>
             <p class="sheet-what">AI가 추천한 여행지, 장 서는 날에 가세요.</p>${findingHtml}
-          </div>
+          </div>${savedCitiesHtml}
           <details class="all-cities-fold">
             <summary class="all-cities-summary">여행지부터 고르기 (${cities.length}곳)</summary>
             <ul class="all-cities-list">
@@ -391,6 +434,12 @@ ${allCitiesItems}
             </label>
             <a class="ctrl-btn${hasNextStatic ? '' : ' is-edge'}" id="btn-next" data-nav="next" href="${escapeHtml(nextHref)}"${hasNextStatic ? '' : ' aria-disabled="true"'}>다음 날</a>
           </nav>
+
+          <a class="day-road-box" id="day-road-box" href="${escapeHtml(dayRoadHref)}">
+            <span class="day-road-kicker">이날 떠나는 장돌뱅이 길</span>
+            <span class="day-road-title" id="day-road-title">${escapeHtml((dayRoad || DAY_ROAD_EMPTY).headline)}</span>
+            <span class="day-road-route" id="day-road-route">${escapeHtml((dayRoad || DAY_ROAD_EMPTY).routeText)}</span>
+          </a>
 
           <section class="market-section" aria-labelledby="section-title">
             <h1 class="section-title" id="section-title">${escapeHtml(sectionHeading)}</h1>
@@ -424,15 +473,19 @@ ${listItemsHtml}
 `;
 }
 
-function renderPlaceItem(p) {
+function renderPlaceItem(p, { dateStr = null, questionTexts = null } = {}) {
   const entityUrl = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(p.slug)}`;
   const statLabel = `질문 ${p.questionCount}개 · AI ${p.modelCount}곳`;
   const noteHtml = p.note ? `\n                <p class="place-note">${escapeHtml(p.note)}</p>` : '';
+  const topQuestion = pickPlaceTopQuestion(p, dateStr, questionTexts);
+  const qLinkHtml = topQuestion
+    ? `\n                <div class="place-actions"><a class="place-question-link" href="${escapeHtml(`https://www.genrank.com/ko-kr/q/${encodeURIComponent(topQuestion.slug)}`)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(topQuestion.text || topQuestion.slug)}" title="${escapeHtml(topQuestion.text || topQuestion.slug)}">AI에 물은 질문</a></div>`
+    : '';
   return `              <li class="place-item">
                 <a class="place-link" href="${escapeHtml(entityUrl)}" target="_blank" rel="noopener noreferrer">
                   <span class="place-name">${escapeHtml(p.name)}</span>
                   <span class="place-stat">${escapeHtml(statLabel)}</span>
-                </a>${noteHtml}
+                </a>${noteHtml}${qLinkHtml}
               </li>`;
 }
 
@@ -450,8 +503,18 @@ export function renderCityPage({
   startDate,
   endDate,
   hasCityOgImage = false,
+  questionTexts = null,
   inlineCss,
 }) {
+  const effectiveQuestionTexts =
+    questionTexts ||
+    (() => {
+      const map = {};
+      for (const q of city.questions || []) {
+        if (q && q.slug && q.text) map[q.slug] = q.text;
+      }
+      return map;
+    })();
   const weekLabel = formatKoreanWeek(weekStart);
   const next = getNextMarketDay(city.markets, todayStr);
   const strip = getTenDayStrip(city.markets);
@@ -520,6 +583,10 @@ ${nearbyItems}
     marketContentHtml = `          <section class="city-empty-section">
             <h2 class="sub-heading">이 자료에는 장날이 없음</h2>
             <p class="empty-desc">전국전통시장표준데이터(${escapeHtml(dataDate)})에 날을 정해 서는 장날이 적혀 있지 않습니다. 상설장만 등록되어 있거나 장날 정보가 빠져 있을 수 있습니다.</p>
+            <div class="save-city-row">
+              <button type="button" class="save-city-btn" id="btn-save-city" data-city="${escapeHtml(city.slug)}" aria-pressed="false">내 여행지로 두기</button>
+              <p class="save-city-note" id="save-city-status" aria-live="polite">최대 5곳, 이 휴대폰에만 남습니다.</p>
+            </div>
           </section>${nearbyHtml}`;
   } else {
     const nextInRange = next && next.dateStr >= startDate && next.dateStr <= endDate;
@@ -620,8 +687,10 @@ ${nearbyItems}
             <p class="next-markets-line" id="next-markets-line">${escapeHtml(nextMarketNames)}</p>
             <div class="ics-row">
               <button type="button" class="action-btn" id="btn-ics" data-city="${escapeHtml(city.slug)}">장날을 달력에 넣기</button>
+              <button type="button" class="save-city-btn" id="btn-save-city" data-city="${escapeHtml(city.slug)}" aria-pressed="false">내 여행지로 두기</button>
               <span class="ics-hint" id="ics-status" aria-live="polite">${escapeHtml(icsPreHint)}</span>
             </div>
+            <p class="save-city-note" id="save-city-status" aria-live="polite">최대 5곳, 이 휴대폰에만 남습니다.</p>
           </section>
 
           <section class="strip-section">
@@ -647,7 +716,7 @@ ${marketItemsHtml}
       ? `\n          <section class="places-section">
             <h2 class="sub-heading">AI가 여기서 추천한 곳</h2>
             <ul class="place-list">
-${nonFestivalPlaces.map(renderPlaceItem).join('\n')}
+${nonFestivalPlaces.map((p) => renderPlaceItem(p, { dateStr: todayStr, questionTexts: effectiveQuestionTexts })).join('\n')}
             </ul>
           </section>`
       : '';
@@ -658,7 +727,7 @@ ${nonFestivalPlaces.map(renderPlaceItem).join('\n')}
             <h2 class="sub-heading">축제</h2>
             <p class="festival-note">기간은 공식 안내에서 확인하세요</p>
             <ul class="place-list">
-${festivalPlaces.map(renderPlaceItem).join('\n')}
+${festivalPlaces.map((p) => renderPlaceItem(p, { dateStr: todayStr, questionTexts: effectiveQuestionTexts })).join('\n')}
             </ul>
           </section>`
       : '';
@@ -837,6 +906,30 @@ export function renderQuestionPage({
   const canonicalUrl = absUrl(siteUrl, basePath, `/q/${question.slug}/`);
   const ogImageUrl = absUrl(siteUrl, basePath, '/og/home.png');
 
+  const formatNextDatePart = (nextObj, targetMarkets) => {
+    const dateLabel = formatKoreanDate(nextObj.dateStr);
+    const inRange =
+      startDate &&
+      endDate &&
+      nextObj.dateStr >= startDate &&
+      nextObj.dateStr <= endDate;
+    const dateHtml = inRange
+      ? `<a class="q-city-market-link" href="${escapeHtml(withBase(basePath, `/d/${nextObj.dateStr}/`))}">${escapeHtml(dateLabel)}</a>`
+      : escapeHtml(dateLabel);
+    const checkDaysBefore =
+      nextObj.status === 'open'
+        ? getCheckDaysBefore(targetMarkets, todayStr, nextObj.dateStr)
+        : [];
+    const checkBeforeNote = formatCheckDaysNote(checkDaysBefore); /* 미리 만든 쪽이라 「오늘」 대신 날짜로 적는다 */
+    const checkTag =
+      nextObj.status === 'needs_check'
+        ? ' <span class="check-tag">확인 필요</span>'
+        : checkBeforeNote
+          ? ` <span class="check-tag">${escapeHtml(checkBeforeNote)}</span>`
+          : '';
+    return `${dateHtml}${checkTag}`;
+  };
+
   const placeItemsHtml = places
     .map((p) => {
       const entityUrl = `https://www.genrank.com/ko-kr/e/${encodeURIComponent(p.slug || p.name)}`;
@@ -844,42 +937,60 @@ export function renderQuestionPage({
       const cityRowsHtml = (p.cities || [])
         .map((c) => {
           const cityHref = withBase(basePath, `/city/${c.slug}/`);
+          const cityPlace = (c.places || []).find((cp) => cp.name === p.name) || null;
+          const placeKind = (cityPlace && cityPlace.kind) || p.kind || '';
+          const placeMarketName = (cityPlace && cityPlace.marketName) || p.marketName || '';
+          const placeMarketKind = (cityPlace && cityPlace.marketKind) || p.marketKind || '';
+          const isMarketPlace = placeKind === '시장' || Boolean(placeMarketKind);
+
           let marketHtml = '';
-          if (!c.markets || c.markets.length === 0) {
+          let otherRowHtml = '';
+
+          if (isMarketPlace) {
+            const markets = Array.isArray(c.markets) ? c.markets : [];
+            const ownMarket = placeMarketName
+              ? markets.find((m) => m.name === placeMarketName) || null
+              : null;
+            const otherMarkets = placeMarketName
+              ? markets.filter((m) => m.name !== placeMarketName)
+              : markets;
+
+            if (placeMarketKind === 'periodic') {
+              const nextOwn = ownMarket ? getNextMarketDay([ownMarket], todayStr) : null;
+              if (nextOwn) {
+                marketHtml = `<span class="q-city-market">이 시장의 다음 장날 ${formatNextDatePart(nextOwn, [ownMarket])}</span>`;
+              } else {
+                marketHtml = '<span class="q-city-market">이 시장의 장날은 확인 필요</span>';
+              }
+            } else if (placeMarketKind === 'daily') {
+              marketHtml = '<span class="q-city-market">상설시장 (쉬는 날은 시장마다 다름)</span>';
+            } else {
+              marketHtml = '<span class="q-city-market">이 시장의 장날은 확인 필요</span>';
+            }
+
+            if (otherMarkets.length > 0) {
+              const nextOther = getNextMarketDay(otherMarkets, todayStr);
+              if (nextOther) {
+                const otherNames = nextOther.markets.map((m) => m.name).join(' · ');
+                otherRowHtml = `\n                  <div class="q-place-other-row">${escapeHtml(c.displayName)}의 다른 장: ${formatNextDatePart(nextOther, otherMarkets)} ${escapeHtml(otherNames)}</div>`;
+              }
+            }
+          } else if (!c.markets || c.markets.length === 0) {
             marketHtml = '<span class="q-city-market">이 자료에는 장날이 없음</span>';
           } else {
             const next = getNextMarketDay(c.markets, todayStr);
             if (next) {
-              const dateLabel = formatKoreanDate(next.dateStr);
-              const inRange =
-                startDate &&
-                endDate &&
-                next.dateStr >= startDate &&
-                next.dateStr <= endDate;
-              const dateHtml = inRange
-                ? `<a class="q-city-market-link" href="${escapeHtml(withBase(basePath, `/d/${next.dateStr}/`))}">${escapeHtml(dateLabel)}</a>`
-                : escapeHtml(dateLabel);
-              const checkDaysBefore =
-                next.status === 'open'
-                  ? getCheckDaysBefore(c.markets, todayStr, next.dateStr)
-                  : [];
-              const checkBeforeNote = formatCheckDaysNote(checkDaysBefore) /* 미리 만든 쪽이라 「오늘」 대신 날짜로 적는다 */;
-              const checkTag =
-                next.status === 'needs_check'
-                  ? ' <span class="check-tag">확인 필요</span>'
-                  : checkBeforeNote
-                    ? ` <span class="check-tag">${escapeHtml(checkBeforeNote)}</span>`
-                    : '';
               const marketNames = next.markets.map((m) => m.name).join(' · ');
-              marketHtml = `<span class="q-city-market">다음 장날 ${dateHtml}${checkTag} · ${escapeHtml(marketNames)}</span>`;
+              marketHtml = `<span class="q-city-market">${escapeHtml(c.displayName)}의 다음 장날 ${formatNextDatePart(next, c.markets)} · ${escapeHtml(marketNames)}</span>`;
             } else {
               marketHtml = '<span class="q-city-market">확인 필요</span>';
             }
           }
+
           return `                  <div class="q-place-city-row">
                     <a class="q-city-link" href="${escapeHtml(cityHref)}">${escapeHtml(c.displayName)}</a>
                     ${marketHtml}
-                  </div>`;
+                  </div>${otherRowHtml}`;
         })
         .join('\n');
 
@@ -982,6 +1093,265 @@ ${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss
       </div>
     </div>
   </main>
+</body>
+</html>
+`;
+}
+
+export function renderRoadPage({
+  todayStr,
+  cities,
+  weekStart = '',
+  sourceUrl = 'https://www.genrank.com/ko-kr/',
+  dataDate = '',
+  hasDraftNote = false,
+  basePath = '',
+  siteUrl = 'http://localhost:8080',
+  startDate = '',
+  endDate = '',
+  questionTexts = null,
+  inlineCss,
+}) {
+  const defaultFrom = getNextSaturday(todayStr);
+  const state = resolveRoadState(cities, {}, { defaultFrom });
+  const fromParsed = parseDateStr(state.from);
+  const fromMd = fromParsed ? `${fromParsed.month}월 ${fromParsed.day}일` : state.from;
+  const daysLabel = formatRoadDaysLabel(state.days);
+  const areaLabel = getAreaLabel(state.area);
+  const weekLabel = formatKoreanWeek(weekStart);
+
+  const title = '장돌뱅이 길 — 가는 날이 장날';
+  const description = state.road
+    ? `${fromMd}부터 ${daysLabel} 동안 날마다 오일장이 서는 AI 추천 여행지 길: ${formatRoadChain(state.road)}, 직선거리 모두 ${Math.round(state.road.totalKm)}km.`
+    : '이틀·사흘·닷새 동안 날마다 오일장이 서는 AI 추천 여행지만 이어 가는 장돌뱅이 길.';
+  const canonicalUrl = absUrl(siteUrl, basePath, '/road/');
+  const ogImageUrl = absUrl(siteUrl, basePath, '/og/home.png');
+
+  const leadText = state.road
+    ? `${fromMd}부터, ${areaLabel}에서 떠나는 장돌뱅이 길. 시장 사이 직선거리로 모두 ${Math.round(state.road.totalKm)}km.`
+    : `${fromMd}부터, ${areaLabel}에서 떠나는 ${daysLabel} 길.`;
+
+  const daysButtonsHtml = ROAD_DAYS.map(
+    (d) =>
+      `              <button type="button" class="road-days-btn" data-days="${d}" aria-pressed="${d === state.days ? 'true' : 'false'}">${escapeHtml(formatRoadDaysLabel(d))}</button>`
+  ).join('\n');
+
+  const areaOptionsHtml = getRegionAreas()
+    .map(
+      (a) =>
+        `                <option value="${escapeHtml(a.id)}"${a.id === state.area ? ' selected' : ''}>${escapeHtml(a.label)}에서 떠나는</option>`
+    )
+    .join('\n');
+
+  let roadBodyHtml = '';
+  if (state.road) {
+    const itemsHtml = [];
+    for (let idx = 0; idx < state.road.stops.length; idx++) {
+      const stop = state.road.stops[idx];
+      if (idx > 0) {
+        const prevStop = state.road.stops[idx - 1];
+        const dirUrl = buildKakaoDirectionUrl(prevStop, stop);
+        itemsHtml.push(`            <li class="road-leg">
+              <span class="road-leg-dist">↓ ${Math.round(stop.km)}km</span>
+              <a class="city-action-link road-leg-dir" href="${escapeHtml(dirUrl)}" target="_blank" rel="noopener noreferrer">길 찾기</a>
+            </li>`);
+      }
+      const p = parseDateStr(stop.dateStr);
+      const prevP = idx > 0 ? parseDateStr(state.road.stops[idx - 1].dateStr) : null;
+      const wd = getWeekdayInfo(stop.dateStr);
+      const tone = getDateTone(stop.dateStr);
+      const cityHref = withBase(basePath, `/city/${stop.city.slug}/`);
+      const mapUrl = buildMapUrl(stop.city.region, stop.market);
+      const placesSummary = formatDayPlacesSummary(stop.city.places || [], stop.dateStr);
+      const showMonth = idx > 0 && prevP && p && p.month !== prevP.month;
+      const firstPlace = placesSummary.firstPlace || null;
+      const topQuestion = firstPlace ? pickPlaceTopQuestion(firstPlace, stop.dateStr, questionTexts) : null;
+      const questionHtml = topQuestion
+        ? `\n                  <a class="city-action-link road-question-link" href="${escapeHtml(`https://www.genrank.com/ko-kr/q/${encodeURIComponent(topQuestion.slug)}`)}" target="_blank" rel="noopener noreferrer" aria-label="${escapeHtml(topQuestion.text || topQuestion.slug)}" title="${escapeHtml(topQuestion.text || topQuestion.slug)}">AI에 물은 질문</a>`
+        : '';
+
+      itemsHtml.push(`            <li class="road-stop">
+              <div class="road-stop-date tone-${tone}">${
+                showMonth ? `\n                <span class="road-day-month">${p.month}월</span>` : ''
+              }
+                <span class="road-day-num">${p ? p.day : ''}</span>
+                <span class="road-day-wd">${escapeHtml(wd.long)}</span>
+              </div>
+              <div class="road-stop-body">
+                <a class="road-city-link" href="${escapeHtml(cityHref)}">${escapeHtml(stop.city.displayName)}</a>
+                <p class="road-market-name">${escapeHtml(stop.market.name)}</p>${
+                  placesSummary.text
+                    ? `\n                <p class="road-places">${escapeHtml(placesSummary.text)}</p>`
+                    : ''
+                }
+                <div class="road-stop-actions">
+                  <a class="city-action-link road-map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">지도</a>${questionHtml}
+                </div>
+              </div>
+            </li>`);
+    }
+
+    const altSectionHtml =
+      state.altRoads.length > 0
+        ? `\n          <section class="road-alt-section" aria-labelledby="road-alt-heading">
+            <h2 class="sub-heading" id="road-alt-heading">다른 길</h2>
+            <ul class="road-alt-list">
+${state.altRoads
+  .map((entry) => {
+    const altHref = withBase(
+      basePath,
+      `/road/?from=${state.from}&days=${state.days}&area=${state.area}&i=${entry.index}`
+    );
+    return `              <li class="road-alt-item">
+                <a class="road-alt-link" href="${escapeHtml(altHref)}" data-road-from="${escapeHtml(state.from)}" data-road-days="${state.days}" data-road-area="${escapeHtml(state.area)}" data-road-i="${entry.index}">
+                  <span class="road-alt-chain">${escapeHtml(formatRoadChain(entry.road))}</span>
+                  <span class="road-alt-km">${Math.round(entry.road.totalKm)}km</span>
+                </a>
+              </li>`;
+  })
+  .join('\n')}
+            </ul>
+          </section>`
+        : '';
+
+    roadBodyHtml = `          <ol class="road-stops" id="road-stops">
+${itemsHtml.join('\n')}
+          </ol>
+          <div class="road-actions">
+            <button type="button" class="action-btn road-primary-btn" id="btn-road-ics">이 길을 달력에 넣기</button>
+            <button type="button" class="road-secondary-btn" id="btn-road-share">이 길 보내기</button>
+            <p class="ics-live" id="road-action-status" aria-live="polite"></p>
+          </div>${altSectionHtml}`;
+  } else {
+    const fb = state.fallback || {};
+    const reasonHtml = fb.checkNote
+      ? `\n            <p class="road-empty-reason">${escapeHtml(fb.checkNote)}</p>`
+      : '';
+    let suggestHtml = '';
+    if (fb.sameDayShorter) {
+      const sug = fb.sameDayShorter;
+      const sugHref = withBase(
+        basePath,
+        `/road/?from=${sug.dateStr}&days=${sug.days}&area=${sug.area}&i=0`
+      );
+      const sugLabel = `같은 날 ${formatRoadDaysLabel(sug.days)} 길 보기 (${formatRoadChain(sug.road)}, ${Math.round(sug.road.totalKm)}km)`;
+      suggestHtml = `\n            <a class="road-suggest-link" href="${escapeHtml(sugHref)}" data-road-from="${escapeHtml(sug.dateStr)}" data-road-days="${sug.days}" data-road-area="${escapeHtml(sug.area)}" data-road-i="0">${escapeHtml(sugLabel)}</a>`;
+    } else if (fb.nextAvailable) {
+      const sug = fb.nextAvailable;
+      const sp = parseDateStr(sug.dateStr);
+      const sugMd = sp ? `${sp.month}월 ${sp.day}일` : sug.dateStr;
+      const sugHref = withBase(
+        basePath,
+        `/road/?from=${sug.dateStr}&days=${sug.days}&area=${sug.area}&i=0`
+      );
+      const sugLabel = `${sugMd} ${formatRoadDaysLabel(sug.days)} 길 보기 (${formatRoadChain(sug.road)}, ${Math.round(sug.road.totalKm)}km)`;
+      suggestHtml = `\n            <a class="road-suggest-link" href="${escapeHtml(sugHref)}" data-road-from="${escapeHtml(sug.dateStr)}" data-road-days="${sug.days}" data-road-area="${escapeHtml(sug.area)}" data-road-i="0">${escapeHtml(sugLabel)}</a>`;
+    }
+    roadBodyHtml = `          <div class="road-empty">
+            <p class="road-empty-msg">${escapeHtml(`${fromMd}에 ${areaLabel}에서 떠나는 ${daysLabel} 길은 찾지 못했습니다.`)}</p>${reasonHtml}${suggestHtml}
+          </div>`;
+  }
+
+  const otherAreaItemsHtml = getRegionAreas()
+    .filter((a) => a.id !== state.area)
+    .map((a) => {
+      const longest = findLongestRoad(cities, state.from, { area: a.id, limit: 1 });
+      if (longest && longest.roads.length > 0) {
+        const r = longest.roads[0];
+        const href = withBase(
+          basePath,
+          `/road/?from=${state.from}&days=${longest.days}&area=${a.id}&i=0`
+        );
+        return `            <li class="road-area-item">
+              <a class="road-area-link" href="${escapeHtml(href)}" data-road-from="${escapeHtml(state.from)}" data-road-days="${longest.days}" data-road-area="${escapeHtml(a.id)}" data-road-i="0">
+                <span class="road-area-name">${escapeHtml(a.label)}</span>
+                <span class="road-area-detail">
+                  <span class="road-area-chain">${escapeHtml(formatRoadChain(r))}</span>
+                  <span class="road-area-meta">${escapeHtml(`${formatRoadDaysLabel(longest.days)} · ${Math.round(r.totalKm)}km`)}</span>
+                </span>
+              </a>
+            </li>`;
+      }
+      return `            <li class="road-area-item">
+              <div class="road-area-empty">
+                <span class="road-area-name">${escapeHtml(a.label)}</span>
+                <span class="road-area-none">이날 떠나는 길을 찾지 못했습니다</span>
+              </div>
+            </li>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="ko">
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
+<body class="page-road" data-page="road" data-from="${escapeHtml(state.from)}" data-days="${state.days}" data-area="${escapeHtml(state.area)}" data-i="${state.i}" data-base-path="${escapeHtml(basePath)}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}">
+  <main class="wall">
+    <div class="calendar-pad">
+      <div class="calendar-metal" aria-hidden="true">
+        <span class="metal-hole"></span>
+        <span class="metal-hole"></span>
+      </div>
+      <div class="sheet-stack">
+        <article class="calendar-sheet">
+          <div class="city-topbar">
+            <a class="back-link" href="${escapeHtml(withBase(basePath, '/'))}">← 일력으로 돌아가기</a>
+          </div>
+
+          <header class="road-header">
+            <h1 class="road-title" id="road-title">
+              <span class="road-title-line" id="road-title-days">${escapeHtml(daysLabel)} ${state.road ? '동안' : '길은'}</span>
+              <span class="road-title-line" id="road-title-line2">${state.road ? '날마다 장날' : '없는 날'}</span>
+            </h1>
+            <p class="road-lead" id="road-lead">${escapeHtml(leadText)}</p>
+          </header>
+
+          <form class="road-controls" id="road-controls" method="get" action="${escapeHtml(withBase(basePath, '/road/'))}">
+            <div class="road-days-group" id="road-days-group" role="group" aria-label="여행 날수">
+${daysButtonsHtml}
+            </div>
+            <div class="road-filter-row">
+              <label class="road-field">
+                <span class="road-field-label">떠나는 날</span>
+                <input class="road-date-input" id="road-date-input" type="date" name="from" value="${escapeHtml(state.from)}">
+              </label>
+              <label class="road-field">
+                <span class="road-field-label">어디서 떠나나</span>
+                <select class="road-area-select" id="road-area-select" name="area">
+${areaOptionsHtml}
+                </select>
+              </label>
+            </div>
+          </form>
+
+          ${renderNetStatusBox()}
+
+          <section class="road-body" id="road-body" aria-live="polite">
+${roadBodyHtml}
+          </section>
+
+          <section class="road-areas-section" id="road-areas-section" aria-labelledby="road-areas-heading">
+            <h2 class="sub-heading" id="road-areas-heading">다른 권역에서 떠나는 길</h2>
+            <ul class="road-areas-list" id="road-areas-list">
+${otherAreaItemsHtml}
+            </ul>
+          </section>
+
+          <div class="road-footnote">
+            <p class="road-rule-note">길은 시장 사이 직선거리로 하루 60km 안에서 찾습니다. 실제 찻길은 더 깁니다. 좌표가 없는 장과 확인이 필요한 장은 넣지 않았습니다.</p>
+            <p class="section-source">AI 추천: <a class="section-source-link" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">GenRank.com, ${escapeHtml(weekLabel)}</a></p>
+          </div>
+
+          ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote })}
+        </article>
+        <div class="paper-edge paper-edge-1" aria-hidden="true"></div>
+        <div class="paper-edge paper-edge-2" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
+  ${renderNetStatusScript(state.from)}
+  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
 </body>
 </html>
 `;

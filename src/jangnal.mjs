@@ -389,6 +389,236 @@ export function getPlaceSeasonInfo(place, dateStr) {
   return { inSeason, seasonLabels };
 }
 
+export function pickPlaceTopQuestion(place, dateStr = null, questionTexts = null) {
+  const mentions = Array.isArray(place && place.mentions) ? place.mentions : [];
+  if (mentions.length === 0) return null;
+  const getText = (slug) => {
+    if (!questionTexts) return '';
+    if (typeof questionTexts.get === 'function') return questionTexts.get(slug) || '';
+    return Object.prototype.hasOwnProperty.call(questionTexts, slug) ? questionTexts[slug] || '' : '';
+  };
+  const hasCatalog = Boolean(
+    questionTexts &&
+      (typeof questionTexts.size === 'number'
+        ? questionTexts.size > 0
+        : Object.keys(questionTexts).length > 0)
+  );
+  const counts = new Map();
+  for (const m of mentions) {
+    const slug = m && (m.q || m.question);
+    if (!slug) continue;
+    if (hasCatalog && !getText(slug)) continue;
+    let set = counts.get(slug);
+    if (!set) {
+      set = new Set();
+      counts.set(slug, set);
+    }
+    const mods = (m && (m.m || m.models)) || [];
+    for (const mod of mods) {
+      if (mod !== null && mod !== undefined && mod !== '') set.add(mod);
+    }
+  }
+  if (counts.size === 0) return null;
+  const entries = Array.from(counts.entries()).map(([slug, set]) => ({
+    slug,
+    text: getText(slug) || slug,
+    modelCount: set.size,
+  }));
+  const inSeason = dateStr
+    ? entries.filter((e) => isDateInSeason(getQuestionSeason(e.slug), dateStr))
+    : entries;
+  const pool = inSeason.length > 0 ? inSeason : entries;
+  pool.sort((a, b) => {
+    if (b.modelCount !== a.modelCount) return b.modelCount - a.modelCount;
+    return a.slug.localeCompare(b.slug);
+  });
+  return pool[0] || null;
+}
+
+export const SAVED_CITIES_KEY = 'jangnal_saved_cities';
+export const SAVED_CITIES_MAX = 5;
+
+export function checkStorageAvailable(storage) {
+  if (!storage) return false;
+  try {
+    const probeKey = '__jangnal_storage_probe__';
+    storage.setItem(probeKey, '1');
+    storage.removeItem(probeKey);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function sanitizeSavedSlugs(raw, validSlugs = null, maxCount = SAVED_CITIES_MAX) {
+  let list = raw;
+  if (typeof raw === 'string') {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return [];
+    }
+  }
+  if (!Array.isArray(list)) return [];
+  let validSet = null;
+  if (validSlugs instanceof Set || validSlugs instanceof Map) {
+    validSet = validSlugs;
+  } else if (Array.isArray(validSlugs)) {
+    validSet = new Set(validSlugs);
+  }
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    if (typeof item !== 'string' || !item) continue;
+    if (validSet && !validSet.has(item)) continue;
+    if (seen.has(item)) continue;
+    seen.add(item);
+    out.push(item);
+    if (out.length >= maxCount) break;
+  }
+  return out;
+}
+
+export function readSavedCities(storage, validSlugs = null) {
+  if (!checkStorageAvailable(storage)) {
+    return { ok: false, blocked: true, slugs: [] };
+  }
+  try {
+    const raw = storage.getItem(SAVED_CITIES_KEY);
+    return {
+      ok: true,
+      blocked: false,
+      slugs: sanitizeSavedSlugs(raw, validSlugs, SAVED_CITIES_MAX),
+    };
+  } catch {
+    return { ok: false, blocked: true, slugs: [] };
+  }
+}
+
+export function toggleSavedCity(storage, slug, validSlugs = null) {
+  const current = readSavedCities(storage, validSlugs);
+  if (!current.ok) {
+    return {
+      ok: false,
+      blocked: true,
+      limitReached: false,
+      saved: false,
+      slugs: [],
+      message: '이 브라우저에는 저장할 수 없습니다.',
+    };
+  }
+  const idx = current.slugs.indexOf(slug);
+  if (idx >= 0) {
+    const next = current.slugs.filter((s) => s !== slug);
+    try {
+      storage.setItem(SAVED_CITIES_KEY, JSON.stringify(next));
+      return {
+        ok: true,
+        blocked: false,
+        limitReached: false,
+        saved: false,
+        slugs: next,
+        message: '내 여행지에서 뺐습니다. 최대 5곳, 이 휴대폰에만 남습니다.',
+      };
+    } catch {
+      return {
+        ok: false,
+        blocked: true,
+        limitReached: false,
+        saved: true,
+        slugs: current.slugs,
+        message: '이 브라우저에는 저장할 수 없습니다.',
+      };
+    }
+  }
+  if (current.slugs.length >= SAVED_CITIES_MAX) {
+    return {
+      ok: false,
+      blocked: false,
+      limitReached: true,
+      saved: false,
+      slugs: current.slugs,
+      message: '내 여행지는 5곳까지 둘 수 있습니다. 다른 곳을 먼저 빼 주세요.',
+    };
+  }
+  const next = [...current.slugs, slug];
+  try {
+    storage.setItem(SAVED_CITIES_KEY, JSON.stringify(next));
+    return {
+      ok: true,
+      blocked: false,
+      limitReached: false,
+      saved: true,
+      slugs: next,
+      message: '내 여행지로 두었습니다. 최대 5곳, 이 휴대폰에만 남습니다.',
+    };
+  } catch {
+    return {
+      ok: false,
+      blocked: true,
+      limitReached: false,
+      saved: false,
+      slugs: current.slugs,
+      message: '이 브라우저에는 저장할 수 없습니다.',
+    };
+  }
+}
+
+export function getSavedCitiesSummary(cities, savedSlugs, fromDateStr) {
+  if (!Array.isArray(cities) || cities.length === 0) return [];
+  const cityBySlug = new Map(cities.map((c) => [c.slug, c]));
+  const slugs = sanitizeSavedSlugs(savedSlugs, cityBySlug, SAVED_CITIES_MAX);
+  const items = slugs.map((slug) => {
+    const city = cityBySlug.get(slug);
+    const markets = Array.isArray(city.markets) ? city.markets : [];
+    const next = markets.length > 0 ? getNextMarketDay(markets, fromDateStr) : null;
+    const checkDaysBefore =
+      next && next.status === 'open'
+        ? getCheckDaysBefore(markets, fromDateStr, next.dateStr)
+        : [];
+    const checkNote = formatCheckDaysNote(checkDaysBefore, fromDateStr);
+    let whenText = '이 자료에는 장날이 없음';
+    if (next) {
+      const p = parseDateStr(next.dateStr);
+      const md = p ? `${p.month}월 ${p.day}일` : next.dateStr;
+      if (next.status === 'needs_check') {
+        if (next.offsetDays === 0) whenText = '오늘(확인 필요)';
+        else if (next.offsetDays === 1) whenText = `내일(${md} · 확인 필요)`;
+        else whenText = `${next.offsetDays}일 뒤(${md} · 확인 필요)`;
+      } else if (next.offsetDays === 0) {
+        whenText = '오늘 장날';
+      } else if (next.offsetDays === 1) {
+        whenText = checkNote ? `내일(${md} · ${checkNote})` : `내일(${md})`;
+      } else {
+        whenText = checkNote
+          ? `${next.offsetDays}일 뒤(${md} · ${checkNote})`
+          : `${next.offsetDays}일 뒤(${md})`;
+      }
+    }
+    return {
+      city,
+      slug,
+      next,
+      offsetDays: next ? next.offsetDays : Infinity,
+      status: next ? next.status : 'none',
+      checkNote,
+      whenText,
+    };
+  });
+  const rankStatus = (s) => (s === 'open' ? 0 : s === 'needs_check' ? 1 : 2);
+  items.sort((a, b) => {
+    if (a.offsetDays !== b.offsetDays) return a.offsetDays - b.offsetDays;
+    if (rankStatus(a.status) !== rankStatus(b.status)) {
+      return rankStatus(a.status) - rankStatus(b.status);
+    }
+    return (a.city.displayName || a.city.region).localeCompare(
+      b.city.displayName || b.city.region,
+      'ko'
+    );
+  });
+  return items;
+}
+
 export function getTodayKST(now = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Asia/Seoul',
@@ -1482,34 +1712,66 @@ export function formatFindings({
     });
   }
 
-  // 2) AI가 모두 추천한 여행지 중 장이 있는 곳 / 없는 곳
+  // 2) AI가 추천한 시장(kind=시장) 가운데 오일장·상설시장·확인 필요 수
+  const marketPlacesByName = new Map();
+  for (const c of Array.isArray(cities) ? cities : []) {
+    for (const p of c.places || []) {
+      if (!p || p.kind !== '시장') continue;
+      if (!marketPlacesByName.has(p.name)) marketPlacesByName.set(p.name, p);
+    }
+  }
+  const dataDateLabel = dataDate ? `(${dataDate})` : '';
+  if (marketPlacesByName.size > 0) {
+    const periodicPlaces = [];
+    const dailyPlaces = [];
+    const checkPlaces = [];
+    for (const p of marketPlacesByName.values()) {
+      if (p.marketKind === 'periodic') periodicPlaces.push(p);
+      else if (p.marketKind === 'daily') dailyPlaces.push(p);
+      else checkPlaces.push(p);
+    }
+    const totalMarkets = periodicPlaces.length + dailyPlaces.length + checkPlaces.length;
+    const periodicNames = periodicPlaces
+      .map((p) => p.name)
+      .sort((a, b) => a.localeCompare(b, 'ko'));
+    const firstPart =
+      periodicPlaces.length > 0
+        ? `AI가 추천한 시장 ${totalMarkets}곳 가운데 날을 정해 서는 장은 ${periodicPlaces.length}곳뿐입니다.`
+        : `AI가 추천한 시장 ${totalMarkets}곳 가운데 날을 정해 서는 장은 0곳입니다.`;
+    const secondPart =
+      checkPlaces.length > 0
+        ? `${dailyPlaces.length}곳은 상설시장이고 ${checkPlaces.length}곳은 확인이 필요합니다.`
+        : `${dailyPlaces.length}곳은 상설시장입니다.`;
+    const namesPart =
+      periodicNames.length > 0
+        ? ` 날을 정해 서는 장은 ${periodicNames.join(', ')}입니다.`
+        : '';
+    items.push({
+      id: 'recommended-markets',
+      text: `${firstPart} ${secondPart}${namesPart}`,
+      method: `셈: AI가 추천한 장소 가운데 시장 ${totalMarkets}곳을 전국전통시장표준데이터${dataDateLabel}와 바로잡기 표에 대조해 오일장·상설시장·확인 필요로 나눔.`,
+    });
+  }
+
+  // 3) AI가 모두 추천한 여행지 중 장날이 있는 곳 + 52번 토요일 장날 비율
   const allAiCities = (Array.isArray(cities) ? cities : []).filter(
     (c) => Number(c && c.modelCount) === count && count > 0
   );
   const withMarket = allAiCities.filter(
     (c) => Array.isArray(c.markets) && c.markets.length > 0
   );
-  const withoutMarketCount = allAiCities.length - withMarket.length;
-  const dataDateLabel = dataDate ? `(${dataDate})` : '';
-  items.push({
-    id: 'all-ai-markets',
-    text: `AI ${count}곳이 모두 추천한 여행지 ${allAiCities.length}곳 가운데 이 자료에 날을 정해 서는 장이 있는 곳은 ${withMarket.length}곳, 이 자료에는 장날이 없는 곳은 ${withoutMarketCount}곳입니다.`,
-    method: `셈: AI ${count}곳이 모두 추천한 여행지 ${allAiCities.length}곳을 전국전통시장표준데이터${dataDateLabel}와 바로잡기 표에 대조. 상설시장만 있는 곳은 장날이 없는 곳으로 셈.`,
-  });
 
-  // 3) 빌드 날짜 다음 토요일부터 52번의 토요일에 장날인 곳
-  if (todayStr && parseDateStr(todayStr)) {
+  if (todayStr && parseDateStr(todayStr) && allAiCities.length > 0) {
     let firstSat = addDays(todayStr, 1);
     while (getWeekdayInfo(firstSat).index !== 6) {
       firstSat = addDays(firstSat, 1);
     }
     const weeks = 52;
-    const lastSat = addDays(firstSat, (weeks - 1) * 7);
     let totalOpen = 0;
-    let maxOpen = -1;
-    let maxDates = [];
     let checkSats = 0;
     let known = 0; // 장날인지 아닌지 말할 수 있는 (여행지, 토요일) 수
+    let road3PlusSats = 0;
+    let firstRoadExample = '';
 
     for (let i = 0; i < weeks; i++) {
       const satDate = addDays(firstSat, i * 7);
@@ -1518,26 +1780,364 @@ export function formatFindings({
       const checkCount = summary.checkCities.length;
       totalOpen += openCount;
       known += withMarket.length - checkCount;
-      if (openCount > maxOpen) {
-        maxOpen = openCount;
-        maxDates = [satDate];
-      } else if (openCount === maxOpen) {
-        maxDates.push(satDate);
-      }
       if (checkCount > 0) {
         checkSats++;
+      }
+      const longest = findLongestRoad(allAiCities, satDate, { limit: 1 });
+      if (longest && longest.days >= 3) {
+        road3PlusSats++;
+        if (!firstRoadExample) {
+          const p = parseDateStr(satDate);
+          const names = longest.roads[0].stops
+            .map((s) => s.city.displayName || s.city.region)
+            .join(' → ');
+          firstRoadExample = `${p.month}월 ${p.day}일 ${names}`;
+        }
       }
     }
 
     const per100 = known > 0 ? Math.round((totalOpen / known) * 100) : 0;
     items.push({
       id: 'saturday-markets',
-      text: `그 ${withMarket.length}곳에 아무 토요일에나 가면 장날을 만나는 것은 100번에 ${per100}번쯤입니다. 가장 많은 곳에 장이 서는 토요일은 ${formatKoreanDate(maxDates[0])}이고 ${maxOpen}곳입니다.`,
-      method: `셈: ${formatKoreanDate(firstSat)}부터 토요일 ${weeks}번. 31일과 설·추석 앞뒤처럼 확인이 필요한 때(토요일 ${checkSats}번)는 그 여행지를 빼고 셈. 상설시장은 넣지 않음.`,
+      text: `AI ${count}곳이 모두 추천한 여행지 ${allAiCities.length}곳 가운데 이 자료에 장날이 있는 곳은 ${withMarket.length}곳이고, 아무 토요일에나 가면 장날을 만나는 것은 100번에 ${per100}번쯤입니다.`,
+      method: `셈: ${formatKoreanDate(firstSat)}부터 토요일 ${weeks}번, 전국전통시장표준데이터${dataDateLabel}와 바로잡기 표 기준. 31일과 설·추석 앞뒤처럼 확인이 필요한 때(토요일 ${checkSats}번)는 그 여행지를 빼고 셈. 상설시장은 넣지 않음.`,
     });
+
+    // 4) AI가 모두 추천한 곳만 이어서 사흘 이상 날마다 장날인 길
+    if (road3PlusSats > 0) {
+      items.push({
+        id: 'all-ai-road',
+        text: `그래도 AI ${count}곳이 모두 추천한 곳만 이어서, 토요일 ${weeks}번 가운데 ${road3PlusSats}번은 사흘 내내 장날인 길이 있습니다. 예: ${firstRoadExample}.`,
+        method: `셈: ${formatKoreanDate(firstSat)}부터 토요일 ${weeks}번에 AI ${count}곳이 모두 추천한 여행지(${withMarket.length}곳)만 놓고 하루 직선거리 ${ROAD_MAX_KM}km 안에서 3일 이상 날마다 장날이 이어지는 날을 셈. 확인 필요 날은 뺌.`,
+      });
+    }
   }
 
   return items;
+}
+
+// ==================== 장돌뱅이 길: 날마다 장이 서는 곳만 잇기 ====================
+export const ROAD_MAX_KM = 60;
+export const ROAD_DAYS = [2, 3, 5];
+const ROAD_BEAM = 4000;
+
+/** 그날 장이 서는(open) 장 가운데 좌표가 있는 것. 날짜 화면 목록에 나오는 여행지와 같은 기준이다. */
+function getRoadStopsOnDate(cities, dateStr) {
+  const out = [];
+  for (const city of cities) {
+    for (const market of city.markets || []) {
+      const lat = Number(market.lat);
+      const lon = Number(market.lon);
+      if (!lat || !lon) continue;
+      if (getMarketStatusOnDate(market, dateStr).status !== 'open') continue;
+      out.push({ city, market, dateStr, lat, lon });
+    }
+  }
+  return out;
+}
+
+/**
+ * startDate부터 days일 동안 날마다 다른 여행지의 장날만 잇는 길을 짧은 것부터 찾는다.
+ * area는 첫날 떠나는 권역. 하루 이동은 시장 사이 직선거리 maxKm 이하. 떠나는 여행지가 겹치지 않게 limit개.
+ */
+export function findMarketRoads(
+  cities,
+  startDate,
+  days,
+  { area = 'all', maxKm = ROAD_MAX_KM, limit = 3 } = {}
+) {
+  if (!Array.isArray(cities) || !parseDateStr(startDate) || !(days >= 2)) return [];
+  let beam = getRoadStopsOnDate(cities, startDate)
+    .filter((s) => !area || area === 'all' || (s.city.area || regionToArea(s.city.region)) === area)
+    .map((s) => ({ stops: [{ ...s, km: 0 }], totalKm: 0 }));
+  for (let i = 1; i < days && beam.length > 0; i++) {
+    const today = getRoadStopsOnDate(cities, addDays(startDate, i));
+    const next = [];
+    for (const road of beam) {
+      const last = road.stops[road.stops.length - 1];
+      for (const s of today) {
+        if (road.stops.some((x) => x.city.slug === s.city.slug)) continue;
+        const km = haversineKm(last, s);
+        if (km > maxKm) continue;
+        next.push({ stops: [...road.stops, { ...s, km }], totalKm: road.totalKm + km });
+      }
+    }
+    next.sort((a, b) => a.totalKm - b.totalKm);
+    beam = next.slice(0, ROAD_BEAM);
+  }
+  const out = [];
+  const starts = new Set();
+  for (const road of beam) {
+    if (road.stops.length !== days) continue;
+    const key = road.stops[0].city.slug;
+    if (starts.has(key)) continue;
+    starts.add(key);
+    out.push(road);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
+/** 그날 떠날 수 있는 가장 긴 길(닷새 → 사흘 → 이틀). 없으면 null */
+export function findLongestRoad(cities, startDate, opts = {}) {
+  for (const days of [...ROAD_DAYS].reverse()) {
+    const roads = findMarketRoads(cities, startDate, days, opts);
+    if (roads.length > 0) return { days, roads };
+  }
+  return null;
+}
+
+export function stripParenName(name) {
+  return String(name || '')
+    .replace(/\s*\([^)]*\)\s*/g, '')
+    .trim();
+}
+
+export function getNextSaturday(dateStr) {
+  const wd = getWeekdayInfo(dateStr);
+  const delta = (6 - wd.weekday + 7) % 7 || 7;
+  return addDays(dateStr, delta);
+}
+
+export function formatRoadDaysLabel(days) {
+  if (days === 2) return '이틀';
+  if (days === 3) return '사흘';
+  if (days === 5) return '닷새';
+  return `${days}일`;
+}
+
+export function formatRoadChain(road) {
+  if (!road || !Array.isArray(road.stops)) return '';
+  return road.stops
+    .map((s) => stripParenName(s.city.displayName || s.city.region))
+    .join(' → ');
+}
+
+/** 그날 떠나는 길이 없을 때 첫 화면·날짜 화면 칸에 적는 말 */
+export const DAY_ROAD_EMPTY = {
+  headline: '다른 날 떠나 보기',
+  routeText: '이날 떠나는 길은 찾지 못했습니다. 길이 있는 날을 찾아 드립니다.',
+};
+
+export function getDayRoadBanner(cities, dateStr) {
+  const longest = findLongestRoad(cities, dateStr, { area: 'all', limit: 1 });
+  if (!longest || !longest.roads || longest.roads.length === 0) return null;
+  const road = longest.roads[0];
+  const daysLabel = formatRoadDaysLabel(longest.days);
+  const totalKm = Math.round(road.totalKm);
+  return {
+    days: longest.days,
+    daysLabel,
+    headline: `${daysLabel} 내내 장날`,
+    routeText: `${formatRoadChain(road)}, ${totalKm}km`,
+    totalKm,
+    road,
+  };
+}
+
+export function buildKakaoDirectionUrl(fromStop, toStop) {
+  const cleanName = (m) =>
+    String((m && m.name) || '')
+      .replace(/\s*\([^)]*\)\s*/g, ' ')
+      .replace(/,/g, ' ')
+      .trim() || String((m && m.name) || '');
+  const fromName = encodeURIComponent(cleanName(fromStop.market));
+  const toName = encodeURIComponent(cleanName(toStop.market));
+  return `https://map.kakao.com/link/from/${fromName},${fromStop.lat},${fromStop.lon}/to/${toName},${toStop.lat},${toStop.lon}`;
+}
+
+export function getRoadWindowCheckNote(startDate, days) {
+  if (!parseDateStr(startDate) || !(days >= 1)) return '';
+  const checkDays = [];
+  for (let offset = 0; offset < days; offset++) {
+    const d = addDays(startDate, offset);
+    const p = parseDateStr(d);
+    if (!p) continue;
+    const holiday = getHolidayInfo(d);
+    if (holiday.isMajorHolidayNeedCheck) {
+      checkDays.push({
+        dateStr: d,
+        label: `${p.month}월 ${p.day}일`,
+        reason: holiday.needCheckReason,
+      });
+    } else if (p.day === 31) {
+      checkDays.push({
+        dateStr: d,
+        label: `${p.month}월 ${p.day}일`,
+        reason: '31일',
+      });
+    }
+  }
+  if (checkDays.length === 0) return '';
+  if (checkDays.length === 1) {
+    const c = checkDays[0];
+    return `${c.label}(${c.reason})은 개장 확인이 필요한 날이라 길에 넣지 않았습니다.`;
+  }
+  const reasons = [];
+  for (const c of checkDays) {
+    if (!reasons.includes(c.reason)) reasons.push(c.reason);
+  }
+  const first = checkDays[0];
+  const last = checkDays[checkDays.length - 1];
+  return `${first.label}~${last.label}(${reasons.join('·')})처럼 개장 확인이 필요한 날이 끼어 길에 넣지 않았습니다.`;
+}
+
+export function findRoadFallback(
+  cities,
+  startDate,
+  days,
+  { area = 'all', maxLookahead = 14 } = {}
+) {
+  const checkNote = getRoadWindowCheckNote(startDate, days);
+  let sameDayShorter = null;
+  const shorterDays = [...ROAD_DAYS].filter((d) => d < days).sort((a, b) => b - a);
+  for (const d of shorterDays) {
+    const roads = findMarketRoads(cities, startDate, d, { area, limit: 1 });
+    if (roads.length > 0) {
+      sameDayShorter = { dateStr: startDate, days: d, area, road: roads[0] };
+      break;
+    }
+  }
+
+  let nextAvailable = null;
+  if (!sameDayShorter) {
+    for (let offset = 1; offset <= maxLookahead; offset++) {
+      const candidate = addDays(startDate, offset);
+      const roads = findMarketRoads(cities, candidate, days, { area, limit: 1 });
+      if (roads.length > 0) {
+        nextAvailable = { dateStr: candidate, days, area, road: roads[0] };
+        break;
+      }
+    }
+    if (!nextAvailable) {
+      for (let offset = 1; offset <= maxLookahead; offset++) {
+        const candidate = addDays(startDate, offset);
+        const longest = findLongestRoad(cities, candidate, { area, limit: 1 });
+        if (longest && longest.roads.length > 0) {
+          nextAvailable = {
+            dateStr: candidate,
+            days: longest.days,
+            area,
+            road: longest.roads[0],
+          };
+          break;
+        }
+      }
+    }
+  }
+
+  return { checkNote, sameDayShorter, nextAvailable };
+}
+
+export function resolveRoadState(
+  cities,
+  rawParams = {},
+  { defaultFrom = '', defaultDays = null } = {}
+) {
+  const validAreas = new Set(REGION_AREAS.map((a) => a.id));
+  const isReasonableDate = (s) => {
+    const p = parseDateStr(s);
+    return Boolean(p && p.year >= 2000 && p.year <= 2100);
+  };
+
+  const fallbackFrom = isReasonableDate(defaultFrom)
+    ? defaultFrom
+    : getNextSaturday(getTodayKST());
+  const from = isReasonableDate(rawParams.from) ? rawParams.from : fallbackFrom;
+  const area =
+    typeof rawParams.area === 'string' && validAreas.has(rawParams.area)
+      ? rawParams.area
+      : 'all';
+
+  const parsedDays =
+    rawParams.days !== undefined && rawParams.days !== null && String(rawParams.days).trim() !== ''
+      ? Number(rawParams.days)
+      : NaN;
+  let days;
+  if (ROAD_DAYS.includes(parsedDays)) {
+    days = parsedDays;
+  } else if (from === fallbackFrom && area === 'all' && ROAD_DAYS.includes(defaultDays)) {
+    days = defaultDays;
+  } else {
+    const longest = findLongestRoad(cities, from, { area, limit: 1 });
+    days = longest ? longest.days : ROAD_DAYS[ROAD_DAYS.length - 1];
+  }
+
+  const roads = findMarketRoads(cities, from, days, { area, limit: 3 });
+  const rawIdx =
+    rawParams.i !== undefined && rawParams.i !== null ? String(rawParams.i).trim() : '';
+  let activeIndex = /^\d+$/.test(rawIdx) ? Number(rawIdx) : 0;
+  if (activeIndex < 0 || activeIndex >= roads.length) activeIndex = 0;
+
+  const road = roads.length > 0 ? roads[activeIndex] : null;
+  const altRoads = roads
+    .map((r, idx) => ({ index: idx, road: r }))
+    .filter((entry) => entry.index !== activeIndex)
+    .slice(0, 2);
+  const fallback = road ? null : findRoadFallback(cities, from, days, { area });
+
+  return {
+    from,
+    days,
+    area,
+    i: activeIndex,
+    roads,
+    road,
+    altRoads,
+    fallback,
+  };
+}
+
+export function buildRoadICS(road, { area = 'all' } = {}) {
+  if (!road || !Array.isArray(road.stops) || road.stops.length === 0) return '';
+  const firstStop = road.stops[0];
+  const parsedStart = parseDateStr(firstStop.dateStr);
+  const startLabel = parsedStart
+    ? `${parsedStart.month}월 ${parsedStart.day}일`
+    : firstStop.dateStr;
+  const daysLabel = formatRoadDaysLabel(road.stops.length);
+  const areaLabel = getAreaLabel(area);
+  const calName = `${daysLabel} 장돌뱅이 길 (${startLabel}, ${areaLabel})`;
+  const stamp = `${firstStop.dateStr.replace(/-/g, '')}T000000Z`;
+
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//GaneunNariJangnal//KR',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    `X-WR-CALNAME:${escapeICS(calName)}`,
+  ];
+
+  for (const stop of road.stops) {
+    const dtStart = stop.dateStr.replace(/-/g, '');
+    const dtEnd = addDays(stop.dateStr, 1).replace(/-/g, '');
+    const cityLabel = stripParenName(
+      stop.city.displayName || stop.city.name || stop.city.region
+    );
+    const marketName = stop.market.name;
+    const summary = `${cityLabel} 장날 · ${marketName}`;
+    const location = stop.market.address
+      ? `${marketName}(${stop.market.address})`
+      : marketName;
+    const places = formatDayPlacesSummary(stop.city.places || [], stop.dateStr);
+    const descParts = [`${daysLabel} 장돌뱅이 길(${formatRoadChain(road)}).`];
+    if (places.text) descParts.push(`${places.text}.`);
+    descParts.push('자료: 전국전통시장표준데이터, 시·군 안내.');
+
+    lines.push('BEGIN:VEVENT');
+    lines.push(`UID:jangnal-road-${dtStart}-${stop.city.slug}@ganeunnari`);
+    lines.push(`DTSTAMP:${stamp}`);
+    lines.push(`DTSTART;VALUE=DATE:${dtStart}`);
+    lines.push(`DTEND;VALUE=DATE:${dtEnd}`);
+    lines.push(`SUMMARY:${escapeICS(summary)}`);
+    lines.push(`LOCATION:${escapeICS(location)}`);
+    lines.push(`DESCRIPTION:${escapeICS(descParts.join(' '))}`);
+    lines.push('END:VEVENT');
+  }
+
+  lines.push('END:VCALENDAR');
+  return `${lines.join('\r\n')}\r\n`;
 }
 
 export function getNearestMarketRegions(regionObj, allRegions, limit = 3) {

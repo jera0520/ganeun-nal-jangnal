@@ -11,6 +11,7 @@ import {
   getTodayKST,
   normalizeBasePath,
   normalizeSiteUrl,
+  addressToRegion,
   parseCSV,
   parseMarketsCSV,
   regionToArea,
@@ -23,6 +24,7 @@ import {
   renderNotFoundPage,
   renderQuestionPage,
   renderQuestionsIndexPage,
+  renderRoadPage,
 } from './src/templates.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -69,6 +71,7 @@ export function loadDataset({
   const colPKind = placesHeader.indexOf('kind');
   const colPNote = placesHeader.indexOf('note');
   const colPSource = placesHeader.indexOf('source');
+  const colPMarket = placesHeader.indexOf('market'); // AI가 추천한 시장의 원자료 이름
 
   const regionMap = new Map();
   const placeToRegions = new Map();
@@ -89,6 +92,8 @@ export function loadDataset({
     const kind = (r[colPKind] || '').trim();
     const note = colPNote >= 0 ? (r[colPNote] || '').trim() : '';
     const source = colPSource >= 0 ? (r[colPSource] || '').trim() : '';
+
+    const marketName = colPMarket >= 0 ? (r[colPMarket] || '').trim() : '';
 
     if (!name || !region) {
       placesSkippedRows++;
@@ -144,6 +149,7 @@ export function loadDataset({
         questionCount: placeQuestions.size,
         mentionCount,
         mentions: placeMentions,
+        marketName,
       });
     }
 
@@ -189,6 +195,27 @@ export function loadDataset({
   for (const m of markets) {
     if (!marketsByRegion.has(m.region)) marketsByRegion.set(m.region, []);
     marketsByRegion.get(m.region).push(m);
+  }
+
+  // AI가 추천한 시장(kind=시장)이 원자료에서 날을 정해 서는 장인지, 날마다 여는 상설시장인지
+  const dailyKeys = new Set();
+  const rawRows = parseCSV(csvText);
+  const rawHeader = (rawRows[0] || []).map((h) => h.trim());
+  const [cName, cRoad, cLot, cCycle] = ['시장명', '소재지도로명주소', '소재지지번주소', '시장개설주기'].map((h) =>
+    rawHeader.indexOf(h)
+  );
+  for (const r of rawRows.slice(1)) {
+    if ((r[cCycle] || '').trim() !== '매일') continue;
+    dailyKeys.add(`${addressToRegion(r[cRoad] || r[cLot] || '')}|${(r[cName] || '').trim()}`);
+  }
+  for (const [region, agg] of regionMap.entries()) {
+    for (const p of agg.placesByName.values()) {
+      if (!p.marketName) continue;
+      const own = (marketsByRegion.get(region) || []).find((m) => m.name === p.marketName);
+      if (own) p.marketKind = own.forceCheck ? 'check' : 'periodic';
+      else if (dailyKeys.has(`${region}|${p.marketName}`)) p.marketKind = 'daily';
+      else throw new Error(`places.csv의 시장 이름을 원자료에서 찾지 못함: ${region} ${p.marketName}`);
+    }
   }
 
   // 3) 지역 단위 목록 생성, 고유 ASCII slug 보장 및 정렬
@@ -274,6 +301,10 @@ export function loadDataset({
       continue;
     }
 
+    const placeMeta = mappedCities
+      .map((c) => (c.places || []).find((cp) => cp.name === wp.name))
+      .find(Boolean);
+
     for (const m of wp.mentions || []) {
       if (!m || !m.question) continue;
       const qPlaceMap = questionPlacesMap.get(m.question);
@@ -286,6 +317,9 @@ export function loadDataset({
         qPlaceMap.set(wp.name, {
           name: wp.name,
           slug: wp.slug || wp.name,
+          kind: (placeMeta && placeMeta.kind) || '',
+          marketName: (placeMeta && placeMeta.marketName) || '',
+          marketKind: (placeMeta && placeMeta.marketKind) || '',
           models: modelSet,
           cities: mappedCities,
         });
@@ -302,6 +336,9 @@ export function loadDataset({
       .map((entry) => ({
         name: entry.name,
         slug: entry.slug,
+        kind: entry.kind,
+        marketName: entry.marketName,
+        marketKind: entry.marketKind,
         modelCount: entry.models.size,
         cities: entry.cities,
       }))
@@ -316,6 +353,8 @@ export function loadDataset({
     };
   });
 
+  const questionTexts = Object.fromEntries(enrichedQuestions.map((q) => [q.slug, q.text]));
+
   return {
     sourceUrl,
     weekStart,
@@ -323,6 +362,7 @@ export function loadDataset({
     modelsCount,
     questions: enrichedQuestions,
     questionsCount: enrichedQuestions.length,
+    questionTexts,
     marketTalk,
     marketTalkText,
     findingShortText,
@@ -344,10 +384,15 @@ export function loadDataset({
 function buildBrowserJangnalBundle(srcPath) {
   const source = fs.readFileSync(srcPath, 'utf8');
   const exportNames = [];
-  const stripped = source.replace(/^export\s+function\s+(\w+)/gm, (_, fnName) => {
-    exportNames.push(fnName);
-    return `function ${fnName}`;
-  });
+  const stripped = source
+    .replace(/^export\s+function\s+(\w+)/gm, (_, fnName) => {
+      exportNames.push(fnName);
+      return `function ${fnName}`;
+    })
+    .replace(/^export\s+const\s+(\w+)/gm, (_, constName) => {
+      exportNames.push(constName);
+      return `const ${constName}`;
+    });
   return `// Auto-generated from src/jangnal.mjs by build.mjs
 (function (global) {
 ${stripped}
@@ -367,6 +412,7 @@ function buildSitemapXml({ siteUrl, basePath, dates, cities, questions = [] }) {
   const origin = `${siteUrl}${basePath}`;
   const urls = [
     `${origin}/`,
+    `${origin}/road/`,
     ...dates.map((d) => `${origin}/d/${d}/`),
     ...cities.map((c) => `${origin}/city/${c.slug}/`),
     `${origin}/q/`,
@@ -435,6 +481,7 @@ export function generateSiteFiles({
     modelsCount: dataset.modelsCount,
     dataDate: dataset.dataDate,
     hasDraftNote: dataset.hasDraftNote,
+    questionTexts: dataset.questionTexts,
     cities: dataset.cities.map((c) => ({
       region: c.region,
       area: c.area,
@@ -490,6 +537,7 @@ export function generateSiteFiles({
       marketTalk: dataset.marketTalk,
       marketTalkText: dataset.marketTalkText,
       findingShortText: dataset.findingShortText,
+      questionTexts: dataset.questionTexts,
       inlineCss: cssBuilt,
     })
   );
@@ -515,10 +563,30 @@ export function generateSiteFiles({
         marketTalk: dataset.marketTalk,
         marketTalkText: dataset.marketTalkText,
         findingShortText: dataset.findingShortText,
+        questionTexts: dataset.questionTexts,
         inlineCss: cssBuilt,
       })
     );
   }
+
+  // 3-b) 장돌뱅이 길 (/road/)
+  files.set(
+    'road/index.html',
+    renderRoadPage({
+      todayStr,
+      cities: dataset.cities,
+      weekStart: dataset.weekStart,
+      sourceUrl: dataset.sourceUrl,
+      dataDate: dataset.dataDate,
+      hasDraftNote: dataset.hasDraftNote,
+      basePath,
+      siteUrl,
+      startDate,
+      endDate,
+      questionTexts: dataset.questionTexts,
+      inlineCss: cssBuilt,
+    })
+  );
 
   // 4) 지역별 정적 HTML
   for (const city of dataset.cities) {
@@ -541,6 +609,7 @@ export function generateSiteFiles({
         startDate,
         endDate,
         hasCityOgImage,
+        questionTexts: dataset.questionTexts,
         inlineCss: cssBuilt,
       })
     );
