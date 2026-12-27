@@ -3261,6 +3261,2779 @@
      ]
     }
    ]
+  },
+  {
+   "name": "Gongju, South Korea",
+   "slug": "gongju-south-korea",
+   "mentions": [
+    {
+     "question": "cities-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5",
+      "google/gemini-3.5-flash-lite",
+      "serpapi/google-ai-overview"
+     ]
+    },
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    },
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "거문도",
+   "slug": "거문도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5",
+      "serpapi/google-ai-overview",
+      "serpapi/naver-ai-overview"
+     ]
+    },
+    {
+     "question": "islands-visit-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "변산해수욕장",
+   "slug": "변산해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "anthropic/claude-haiku-5.5",
+      "google/gemini-3.5-flash-lite",
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "목포",
+   "slug": "목포",
+   "mentions": [
+    {
+     "question": "cities-best-general-4",
+     "models": [
+      "openai/gpt-6-luna",
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "구례 300리 벚꽃축제",
+   "slug": "구례-300리-벚꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/google-ai-overview",
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제천빨간오뎅축제",
+   "slug": "제천빨간오뎅축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    },
+    {
+     "question": "cultural-best-general-5",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "인제 빙어 축제",
+   "slug": "인제-빙어-축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    },
+    {
+     "question": "cultural-best-general-5",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "황령산 봉수대",
+   "slug": "황령산-봉수대",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    },
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "해동 용궁사",
+   "slug": "해동-용궁사",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5",
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "설악산 국립공원",
+   "slug": "설악산-국립공원",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite",
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "쥬니멀 동물원",
+   "slug": "쥬니멀-동물원",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5",
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "무등산",
+   "slug": "무등산",
+   "mentions": [
+    {
+     "question": "mountains-hiking-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    },
+    {
+     "question": "travel-mountains-best-general-2",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "태기산",
+   "slug": "태기산",
+   "mentions": [
+    {
+     "question": "travel-mountains-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite",
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "다대포",
+   "slug": "다대포",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    },
+    {
+     "question": "beaches-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "잔교해변",
+   "slug": "잔교해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    },
+    {
+     "question": "beaches-families-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "외도",
+   "slug": "외도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    },
+    {
+     "question": "islands-visit-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "신두리 해안사구",
+   "slug": "신두리-해안사구",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview",
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충주",
+   "slug": "충주",
+   "mentions": [
+    {
+     "question": "cities-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "경기도 광주시",
+   "slug": "경기도-광주시",
+   "mentions": [
+    {
+     "question": "cities-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "전남 고흥",
+   "slug": "전남-고흥",
+   "mentions": [
+    {
+     "question": "cities-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "군산",
+   "slug": "군산",
+   "mentions": [
+    {
+     "question": "cities-best-general-4",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "하남 미사리경정공원",
+   "slug": "하남-미사리경정공원",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "선암사",
+   "slug": "선암사",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "호암미술관",
+   "slug": "호암미술관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "가실벚꽃길",
+   "slug": "가실벚꽃길",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제주 가시리 녹산로",
+   "slug": "제주-가시리-녹산로",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "서산 개심사",
+   "slug": "서산-개심사",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "진해",
+   "slug": "진해",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "경주 대릉원 돌담길 축제",
+   "slug": "경주-대릉원-돌담길-축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "서시천 벚꽃길",
+   "slug": "서시천-벚꽃길",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "구례 섬진강 벚꽃길",
+   "slug": "구례-섬진강-벚꽃길",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "안동벚꽃축제",
+   "slug": "안동벚꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "춘천 부귀리 벚꽃축제",
+   "slug": "춘천-부귀리-벚꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "남해 왕지 벚꽃길",
+   "slug": "남해-왕지-벚꽃길",
+   "mentions": [
+    {
+     "question": "cultural-best-general-3",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "온천천 빛축제",
+   "slug": "온천천-빛축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "양평 빙송어 축제",
+   "slug": "양평-빙송어-축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "2027 울진대게와 붉은대게축제",
+   "slug": "2027-울진대게와-붉은대게축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "천안흥타령춤축제",
+   "slug": "천안흥타령춤축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "서산해미읍성축제",
+   "slug": "서산해미읍성축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아산성웅이순신축제",
+   "slug": "아산성웅이순신축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "보령무창포신비의바닷길축제",
+   "slug": "보령무창포신비의바닷길축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "금산삼계탕축제",
+   "slug": "금산삼계탕축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "부여서동연꽃축제",
+   "slug": "부여서동연꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "구례 산수유꽃축제",
+   "slug": "구례-산수유꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "태안 세계튤립꽃축제",
+   "slug": "태안-세계튤립꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고창 청보리 축제",
+   "slug": "고창-청보리-축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "신안 섬 수국축제",
+   "slug": "신안-섬-수국축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "안동국제탈춤페스티벌",
+   "slug": "안동국제탈춤페스티벌",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "평창 대관령눈꽃축제",
+   "slug": "평창-대관령눈꽃축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "K-푸드로드 92데이",
+   "slug": "k-푸드로드-92데이",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "영양꽁꽁겨울축제",
+   "slug": "영양꽁꽁겨울축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "울산 크리스마스 마켓",
+   "slug": "울산-크리스마스-마켓",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "논산 양촌곶감축제",
+   "slug": "논산-양촌곶감축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "이기대 해안산책로",
+   "slug": "이기대-해안산책로",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "누리마루 APEC하우스",
+   "slug": "누리마루-apec하우스",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "포항 국제불빛축제",
+   "slug": "포항-국제불빛축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "부산 광안리",
+   "slug": "부산-광안리",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "운정호수공원",
+   "slug": "운정호수공원",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "여수엑스포",
+   "slug": "여수엑스포",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "검단 로열파크씨티",
+   "slug": "검단-로열파크씨티",
+   "mentions": [
+    {
+     "question": "cultural-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "보성 차밭 빛축제",
+   "slug": "보성-차밭-빛축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-5",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "함양고종시곶감축제",
+   "slug": "함양고종시곶감축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-5",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "상주 곶감 축제",
+   "slug": "상주-곶감-축제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-5",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "디아스포라영화제",
+   "slug": "디아스포라영화제",
+   "mentions": [
+    {
+     "question": "cultural-best-general-7",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "해남공룡박물관",
+   "slug": "해남공룡박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "국립민속박물관 파주",
+   "slug": "국립민속박물관-파주",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "부산박물관",
+   "slug": "부산박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "국립농업박물관",
+   "slug": "국립농업박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "국립진주박물관",
+   "slug": "국립진주박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "인천어린이박물관",
+   "slug": "인천어린이박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "양평친환경농업박물관",
+   "slug": "양평친환경농업박물관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-8",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "알토이 미술관",
+   "slug": "알토이-미술관",
+   "mentions": [
+    {
+     "question": "cultural-best-general-9",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "양평물맑은전통시장",
+   "slug": "양평물맑은전통시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "용인중앙시장",
+   "slug": "용인중앙시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "법동시장",
+   "slug": "법동시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "송촌시장",
+   "slug": "송촌시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "경산공설시장",
+   "slug": "경산공설시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수원 남문시장",
+   "slug": "수원-남문시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "양동시장",
+   "slug": "양동시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "구포시장",
+   "slug": "구포시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "해운대시장",
+   "slug": "해운대시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "동래시장",
+   "slug": "동래시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "목포 자유시장",
+   "slug": "목포-자유시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "광명전통시장",
+   "slug": "광명전통시장",
+   "mentions": [
+    {
+     "question": "shopping-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "용평",
+   "slug": "용평",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "정선 스키장",
+   "slug": "정선-스키장",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "속초 설악산 권금성",
+   "slug": "속초-설악산-권금성",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "엑스포과학공원",
+   "slug": "엑스포과학공원",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충주호",
+   "slug": "충주호",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "통영 케이블카",
+   "slug": "통영-케이블카",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "독일마을",
+   "slug": "독일마을",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "한라산 영실코스",
+   "slug": "한라산-영실코스",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Gyeongpo Lake",
+   "slug": "gyeongpo-lake",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아바이마을",
+   "slug": "아바이마을",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "송지호 바다하늘길",
+   "slug": "송지호-바다하늘길",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "남부시장 야시장",
+   "slug": "남부시장-야시장",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "여수 해양공원",
+   "slug": "여수-해양공원",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "포천 겨울 축제",
+   "slug": "포천-겨울-축제",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "인제",
+   "slug": "인제",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "인제 자작나무숲",
+   "slug": "인제-자작나무숲",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "대관령",
+   "slug": "대관령",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "동장군축제",
+   "slug": "동장군축제",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "정동심곡 바다부채길",
+   "slug": "정동심곡-바다부채길",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수원 행궁동",
+   "slug": "수원-행궁동",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "동해 무릉별유천지",
+   "slug": "동해-무릉별유천지",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "방태산자연휴양림",
+   "slug": "방태산자연휴양림",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수하계곡",
+   "slug": "수하계곡",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "무창포",
+   "slug": "무창포",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "하버파크 호텔",
+   "slug": "하버파크-호텔",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "에코리움",
+   "slug": "에코리움",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아르떼뮤지엄 강릉",
+   "slug": "아르떼뮤지엄-강릉",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아르떼뮤지엄 부산",
+   "slug": "아르떼뮤지엄-부산",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아르떼뮤지엄 제주",
+   "slug": "아르떼뮤지엄-제주",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "스타필드 수원",
+   "slug": "스타필드-수원",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "벡스코",
+   "slug": "벡스코",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-2",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "포항 환호공원 스페이스워크",
+   "slug": "포항-환호공원-스페이스워크",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "영일대",
+   "slug": "영일대",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "영월 별마로 천문대",
+   "slug": "영월-별마로-천문대",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "김포 라베니체",
+   "slug": "김포-라베니체",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "새연교",
+   "slug": "새연교",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-3",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "이천 시몬스테라스",
+   "slug": "이천-시몬스테라스",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "더그로브테이블",
+   "slug": "더그로브테이블",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "주남저수지",
+   "slug": "주남저수지",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "창원과학체험관",
+   "slug": "창원과학체험관",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "창원수목원",
+   "slug": "창원수목원",
+   "mentions": [
+    {
+     "question": "travel-attractions-best-general-4",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "멀티버스플래닛 여수",
+   "slug": "멀티버스플래닛-여수",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "안성 팜랜드",
+   "slug": "안성-팜랜드",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "보령 충청수영성",
+   "slug": "보령-충청수영성",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아산 온천권",
+   "slug": "아산-온천권",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충북 충주 활옥동굴",
+   "slug": "충북-충주-활옥동굴",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "강원 춘천",
+   "slug": "강원-춘천",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "레고랜드 (춘천)",
+   "slug": "레고랜드-춘천",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "춘천 삼악산 호수케이블카",
+   "slug": "춘천-삼악산-호수케이블카",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "스누피가든",
+   "slug": "스누피가든",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충북 단양",
+   "slug": "충북-단양",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제천 청풍호반 케이블카",
+   "slug": "제천-청풍호반-케이블카",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "전남 여수",
+   "slug": "전남-여수",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "아르떼뮤지엄 여수",
+   "slug": "아르떼뮤지엄-여수",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "이순신광장",
+   "slug": "이순신광장",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "을숙도",
+   "slug": "을숙도",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "희가든 가든피크닉",
+   "slug": "희가든-가든피크닉",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수미마을",
+   "slug": "수미마을",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "어메이징파크",
+   "slug": "어메이징파크",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "벼꽃피는마을",
+   "slug": "벼꽃피는마을",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "해피애니멀",
+   "slug": "해피애니멀",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "무아마운틴파크",
+   "slug": "무아마운틴파크",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "수안보온천",
+   "slug": "수안보온천",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "간절곶",
+   "slug": "간절곶",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "호미곶",
+   "slug": "호미곶",
+   "mentions": [
+    {
+     "question": "attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "경주 남산",
+   "slug": "경주-남산",
+   "mentions": [
+    {
+     "question": "mountains-hiking-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "광교산",
+   "slug": "광교산",
+   "mentions": [
+    {
+     "question": "mountains-hiking-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "계룡산 수통골 코스",
+   "slug": "계룡산-수통골-코스",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "연주대",
+   "slug": "연주대",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "북한산 백운대",
+   "slug": "북한산-백운대",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "원효봉",
+   "slug": "원효봉",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "칠보산",
+   "slug": "칠보산",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "성판악 코스",
+   "slug": "성판악-코스",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "영실 코스",
+   "slug": "영실-코스",
+   "mentions": [
+    {
+     "question": "mountain-trails-beginners-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "익산",
+   "slug": "익산",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "김해",
+   "slug": "김해",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "함안",
+   "slug": "함안",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고령",
+   "slug": "고령",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고창",
+   "slug": "고창",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "화순",
+   "slug": "화순",
+   "mentions": [
+    {
+     "question": "travel-unesco-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "왕산해수욕장",
+   "slug": "왕산해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "서피비치",
+   "slug": "서피비치",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "만성리검은모래해변",
+   "slug": "만성리검은모래해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "맹방해수욕장",
+   "slug": "맹방해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "부안 변산반도해수욕장",
+   "slug": "부안-변산반도해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "노봉해변",
+   "slug": "노봉해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고성 화진포해수욕장",
+   "slug": "고성-화진포해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "양양 잔교리해수욕장",
+   "slug": "양양-잔교리해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "완도 신지 명사십리해수욕장",
+   "slug": "완도-신지-명사십리해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "영광 가마미해수욕장",
+   "slug": "영광-가마미해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "가진해수욕장",
+   "slug": "가진해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "강릉 연곡해변",
+   "slug": "강릉-연곡해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "거제 여차몽돌해변",
+   "slug": "거제-여차몽돌해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충남 태안 구례포해수욕장",
+   "slug": "충남-태안-구례포해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제주 표선 소금막해변",
+   "slug": "제주-표선-소금막해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고성 명파해수욕장",
+   "slug": "고성-명파해수욕장",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충청남도 태안 운여해변",
+   "slug": "충청남도-태안-운여해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "김녕성세기 해변",
+   "slug": "김녕성세기-해변",
+   "mentions": [
+    {
+     "question": "travel-beaches-best-general-2",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충남 춘장대해수욕장",
+   "slug": "충남-춘장대해수욕장",
+   "mentions": [
+    {
+     "question": "beaches-families-ko",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "하조대 해변",
+   "slug": "하조대-해변",
+   "mentions": [
+    {
+     "question": "beaches-families-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "하나개해수욕장",
+   "slug": "하나개해수욕장",
+   "mentions": [
+    {
+     "question": "beaches-families-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "가파도",
+   "slug": "가파도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "고군산군도",
+   "slug": "고군산군도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "충남 보령 원산도",
+   "slug": "충남-보령-원산도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "목섬",
+   "slug": "목섬",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "전남 여수 금오도",
+   "slug": "전남-여수-금오도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "신안 자은도",
+   "slug": "신안-자은도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "퍼플섬",
+   "slug": "퍼플섬",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "덕적도",
+   "slug": "덕적도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "openai/gpt-6-luna"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "안면도",
+   "slug": "안면도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "보길도",
+   "slug": "보길도",
+   "mentions": [
+    {
+     "question": "travel-islands-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "반월·박지도",
+   "slug": "반월-박지도",
+   "mentions": [
+    {
+     "question": "islands-visit-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "내도",
+   "slug": "내도",
+   "mentions": [
+    {
+     "question": "islands-visit-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "거제 해금강",
+   "slug": "거제-해금강",
+   "mentions": [
+    {
+     "question": "islands-visit-ko",
+     "models": [
+      "serpapi/naver-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "남해 (섬)",
+   "slug": "남해-섬",
+   "mentions": [
+    {
+     "question": "islands-relaxing-getaway-ko",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "비진도",
+   "slug": "비진도",
+   "mentions": [
+    {
+     "question": "islands-relaxing-getaway-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "임자도",
+   "slug": "임자도",
+   "mentions": [
+    {
+     "question": "islands-relaxing-getaway-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "강원도 양양",
+   "slug": "강원도-양양",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "google/gemini-3.5-flash-lite"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "채석강",
+   "slug": "채석강",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "변산반도",
+   "slug": "변산반도",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "내소사",
+   "slug": "내소사",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "포천아트밸리",
+   "slug": "포천아트밸리",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "산정호수",
+   "slug": "산정호수",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "강원도 한탄강",
+   "slug": "강원도-한탄강",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "파주 출판단지",
+   "slug": "파주-출판단지",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "태안",
+   "slug": "태안",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "묵호등대",
+   "slug": "묵호등대",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "논골담길",
+   "slug": "논골담길",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "어달삼거리",
+   "slug": "어달삼거리",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "장태산 자연휴양림",
+   "slug": "장태산-자연휴양림",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "대청호",
+   "slug": "대청호",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "꽃지해변",
+   "slug": "꽃지해변",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "보수동 책방골목",
+   "slug": "보수동-책방골목",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "남포동",
+   "slug": "남포동",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "화담숲",
+   "slug": "화담숲",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "평창 월정사",
+   "slug": "평창-월정사",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제주 한라산 윗세오름",
+   "slug": "제주-한라산-윗세오름",
+   "mentions": [
+    {
+     "question": "travel-best-general",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "제주 곶자왈",
+   "slug": "제주-곶자왈",
+   "mentions": [
+    {
+     "question": "educational-attractions-families-ko",
+     "models": [
+      "anthropic/claude-haiku-5.5"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "국립부산과학관",
+   "slug": "국립부산과학관",
+   "mentions": [
+    {
+     "question": "educational-attractions-families-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "백남준아트센터",
+   "slug": "백남준아트센터",
+   "mentions": [
+    {
+     "question": "educational-attractions-families-ko",
+     "models": [
+      "serpapi/google-ai-overview"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "국립중앙과학관 어린이 과학 체험관",
+   "slug": "국립중앙과학관-어린이-과학-체험관",
+   "mentions": [
+    {
+     "question": "educational-attractions-families-ko",
+     "models": [
+      "serpapi/naver-ai-mode"
+     ]
+    }
+   ]
   }
  ],
  "market_talk": {

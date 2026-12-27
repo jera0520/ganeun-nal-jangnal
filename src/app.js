@@ -39,6 +39,58 @@
     return basePath + '/city/' + encodeURIComponent(slug) + '/';
   }
 
+  function townUrl(slug) {
+    return basePath + '/town/' + encodeURIComponent(slug) + '/';
+  }
+
+  function shareLink(opts) {
+    const shareTitle = (opts && opts.title) || '';
+    const shareText = (opts && opts.text) || '';
+    const shareUrl = (opts && opts.url) || window.location.href;
+    const onStatus =
+      opts && typeof opts.onStatus === 'function' ? opts.onStatus : function () {};
+    const sharedMsg = (opts && opts.sharedMsg) || '보냈습니다.';
+    const copiedMsg = (opts && opts.copiedMsg) || '주소를 복사했습니다.';
+
+    function showTextFallback() {
+      onStatus('아래 주소를 복사해 보내세요: ' + shareUrl, false);
+    }
+
+    function tryClipboard() {
+      if (
+        navigator.clipboard &&
+        typeof navigator.clipboard.writeText === 'function'
+      ) {
+        Promise.resolve(navigator.clipboard.writeText(shareUrl)).then(
+          function () {
+            onStatus(copiedMsg, false);
+          },
+          function () {
+            showTextFallback();
+          }
+        );
+      } else {
+        showTextFallback();
+      }
+    }
+
+    if (typeof navigator.share === 'function') {
+      Promise.resolve(
+        navigator.share({ title: shareTitle, text: shareText, url: shareUrl })
+      ).then(
+        function () {
+          onStatus(sharedMsg, false);
+        },
+        function (err) {
+          if (err && err.name === 'AbortError') return;
+          tryClipboard();
+        }
+      );
+    } else {
+      tryClipboard();
+    }
+  }
+
   function getLocalStorageSafe() {
     try {
       return window.localStorage || null;
@@ -77,6 +129,181 @@
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
     const dateInput = document.getElementById('date-input');
+    const elTownForm = document.getElementById('town-search-form');
+    const elTownInput = document.getElementById('town-input');
+    const elTownResult = document.getElementById('town-result');
+    let shownTown = null;
+    let refreshTownCard = function () {};
+
+    if (
+      isHome &&
+      elTownForm &&
+      elTownInput &&
+      elTownResult &&
+      Array.isArray(DATA.towns) &&
+      J.searchTowns
+    ) {
+      const townsBySlug = new Map(
+        DATA.towns.map(function (t) {
+          return [t.slug, t];
+        })
+      );
+      const townsByRegion = new Map(
+        DATA.towns.map(function (t) {
+          return [t.region, t];
+        })
+      );
+
+      refreshTownCard = function () {
+        if (shownTown) renderTownCard(shownTown);
+      };
+
+      function renderTownCard(town) {
+        shownTown = town;
+        // 달력에서 넘겨 둔 날짜부터 센다(지난 날짜면 오늘부터)
+        const todayKst = J.getTodayKST();
+        const today = currentDate > todayKst ? currentDate : todayKst;
+        const sentence = J.formatTownResultSentence(town, DATA.silence);
+        const marketLine = J.formatTownNextMarketLine(town.markets, today);
+        const detailHref = townUrl(town.slug);
+        const verdictCls = town.silent
+          ? 'town-result-verdict is-silent'
+          : 'town-result-verdict';
+        elTownResult.innerHTML =
+          '<p class="' +
+          verdictCls +
+          '">' +
+          escapeHtml(sentence) +
+          '</p>' +
+          '<p class="town-result-market">' +
+          escapeHtml(marketLine) +
+          '</p>' +
+          '<div class="town-result-actions">' +
+          '<a class="town-result-link" href="' +
+          escapeHtml(detailHref) +
+          '">자세히 보기</a>' +
+          '<button type="button" class="town-share-btn" data-town-slug="' +
+          escapeHtml(town.slug) +
+          '">보내기</button>' +
+          '</div>' +
+          '<p class="town-share-status" aria-live="polite"></p>';
+      }
+
+      function runTownSearch(rawQuery) {
+        shownTown = null;
+        const res = J.searchTowns(rawQuery, DATA.towns, DATA.cities || []);
+        if (res.kind === 'empty') {
+          elTownResult.innerHTML = '';
+          return;
+        }
+        if (res.kind === 'town' && res.town) {
+          renderTownCard(res.town);
+          return;
+        }
+        if (res.kind === 'ambiguous') {
+          const townButtons = (res.towns || [])
+            .map(function (t) {
+              return (
+                '<button type="button" class="town-choice-btn" data-town-region="' +
+                escapeHtml(t.region) +
+                '">' +
+                escapeHtml(t.region) +
+                '</button>'
+              );
+            })
+            .join('');
+          const cityLinks = (res.cities || [])
+            .map(function (c) {
+              return (
+                '<a class="town-choice-link" href="' +
+                escapeHtml(cityUrl(c.slug)) +
+                '">' +
+                escapeHtml(c.displayName) +
+                ' (여행지 화면)</a>'
+              );
+            })
+            .join('');
+          elTownResult.innerHTML =
+            '<p class="town-result-note">어느 곳을 찾으시나요?</p>' +
+            '<div class="town-choices">' +
+            townButtons +
+            cityLinks +
+            '</div>';
+          return;
+        }
+        if (res.kind === 'metro') {
+          const cityLinks = (res.cities || [])
+            .map(function (c) {
+              return (
+                '<a class="town-result-link" href="' +
+                escapeHtml(cityUrl(c.slug)) +
+                '">' +
+                escapeHtml(c.displayName) +
+                ' 여행지 화면 보기</a>'
+              );
+            })
+            .join('');
+          elTownResult.innerHTML =
+            '<p class="town-result-note">경기·강원·충청·전라·경상의 시·군에서 찾습니다.</p>' +
+            '<div class="town-result-actions">' +
+            cityLinks +
+            '</div>';
+          return;
+        }
+        elTownResult.innerHTML =
+          '<p class="town-result-note">경기·강원·충청·전라·경상의 시·군에서 찾습니다.</p>';
+      }
+
+      elTownForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        runTownSearch(elTownInput.value);
+      });
+
+      elTownResult.addEventListener('click', function (e) {
+        const choiceBtn =
+          e.target && e.target.closest
+            ? e.target.closest('.town-choice-btn')
+            : null;
+        if (choiceBtn) {
+          const region = choiceBtn.dataset.townRegion;
+          const town = townsByRegion.get(region);
+          if (town) {
+            elTownInput.value = town.region;
+            renderTownCard(town);
+          }
+          return;
+        }
+        const shareBtn =
+          e.target && e.target.closest
+            ? e.target.closest('.town-share-btn')
+            : null;
+        if (shareBtn) {
+          const slug = shareBtn.dataset.townSlug;
+          const town = townsBySlug.get(slug);
+          if (!town) return;
+          const sentence = J.formatTownResultSentence(town, DATA.silence);
+          let absShareUrl = townUrl(town.slug);
+          try {
+            absShareUrl = new URL(absShareUrl, window.location.href).href;
+          } catch {
+            // 상대 주소 유지
+          }
+          const statusEl = elTownResult.querySelector
+            ? elTownResult.querySelector('.town-share-status')
+            : null;
+          shareLink({
+            title: sentence,
+            text: sentence,
+            url: absShareUrl,
+            sharedMsg: '보냈습니다.',
+            copiedMsg: '주소를 복사했습니다.',
+            onStatus: function (msg) {
+              if (statusEl) statusEl.textContent = msg;
+            },
+          });
+        }
+      });
+    }
 
     const validAreas = new Set(
       (J.getRegionAreas ? J.getRegionAreas() : []).map(function (a) {
@@ -401,6 +628,7 @@
       const parsed = J.parseDateStr(dateStr);
       if (!parsed) return;
       currentDate = dateStr;
+      refreshTownCard();
       body.dataset.date = dateStr;
 
       const wd = J.getWeekdayInfo(dateStr);
@@ -1356,43 +1584,14 @@
       const shareTitle = daysLabel + ' 동안 날마다 장날 — 가는 날이 장날';
       const shareText = chain + ', ' + Math.round(currentState.road.totalKm) + 'km';
 
-      function showTextFallback() {
-        setRoadStatus('아래 주소를 복사해 보내세요: ' + shareUrl, false);
-      }
-
-      function tryClipboard() {
-        if (
-          navigator.clipboard &&
-          typeof navigator.clipboard.writeText === 'function'
-        ) {
-          Promise.resolve(navigator.clipboard.writeText(shareUrl)).then(
-            function () {
-              setRoadStatus('길 주소를 복사했습니다.', false);
-            },
-            function () {
-              showTextFallback();
-            }
-          );
-        } else {
-          showTextFallback();
-        }
-      }
-
-      if (typeof navigator.share === 'function') {
-        Promise.resolve(
-          navigator.share({ title: shareTitle, text: shareText, url: shareUrl })
-        ).then(
-          function () {
-            setRoadStatus('길을 보냈습니다.', false);
-          },
-          function (err) {
-            if (err && err.name === 'AbortError') return;
-            tryClipboard();
-          }
-        );
-      } else {
-        tryClipboard();
-      }
+      shareLink({
+        title: shareTitle,
+        text: shareText,
+        url: shareUrl,
+        onStatus: setRoadStatus,
+        sharedMsg: '길을 보냈습니다.',
+        copiedMsg: '길 주소를 복사했습니다.',
+      });
     }
 
     if (elForm) {
@@ -1505,5 +1704,51 @@
 
     const initialParams = readParamsFromSearch(window.location.search);
     renderRoad(initialParams, 'replace');
+  }
+
+  // ==================== 고장 화면 (/town/<slug>/) ====================
+  if (pageType === 'town') {
+    const townSlug = body.dataset.town;
+    const town = (DATA.towns || []).find(function (t) {
+      return t.slug === townSlug;
+    });
+    if (!town) return;
+
+    const today = J.getTodayKST();
+    const nextEls = document.querySelectorAll
+      ? document.querySelectorAll('[data-town-market-next]')
+      : [];
+    for (let i = 0; i < nextEls.length; i++) {
+      const el = nextEls[i];
+      const idx = Number(el.dataset.townMarketNext);
+      const m = town.markets && town.markets[idx];
+      if (m && J.formatTownNextMarketLine) {
+        el.textContent = J.formatTownNextMarketLine([m], today);
+      }
+    }
+
+    const btnShare = document.getElementById('btn-town-share');
+    const elShareStatus = document.getElementById('town-share-status');
+    if (btnShare) {
+      btnShare.addEventListener('click', function () {
+        const sentence = J.formatTownResultSentence(town, DATA.silence);
+        let absShareUrl = townUrl(town.slug);
+        try {
+          absShareUrl = new URL(absShareUrl, window.location.href).href;
+        } catch {
+          // 상대 주소 유지
+        }
+        shareLink({
+          title: sentence,
+          text: sentence,
+          url: absShareUrl,
+          sharedMsg: '보냈습니다.',
+          copiedMsg: '주소를 복사했습니다.',
+          onStatus: function (msg) {
+            if (elShareStatus) elShareStatus.textContent = msg;
+          },
+        });
+      });
+    }
   }
 })();

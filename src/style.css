@@ -204,10 +204,511 @@ a {
 
 /* 첫 화면 내 여행지 작은 칸 */
 .saved-cities-box {
-  margin: 0 0 8px;
-  padding: 6px 0;
+  margin: 10px 0 0;
+  padding: 0 0 6px;
+}
+
+/* 첫 화면: AI가 한 번도 말하지 않은 고장 */
+.silence {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 6px;
+  margin: 0;
+  padding: 12px 0 16px;
+  border-top: 1px solid var(--rule-strong);
+}
+
+.silence > * {
+  grid-column: 1 / -1;
+}
+
+.silence-kicker {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.silence > .silence-heading {
+  grid-column: 1;
+  align-self: center;
+  max-width: 6.4em;
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: clamp(21px, 6.9vw, 29px);
+  font-weight: 800;
+  line-height: 1.26;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.silence > .silence-stat {
+  grid-column: 2;
+  display: flex;
+  align-items: baseline;
+  gap: 3px;
+  margin: 8px 0 6px;
+}
+
+.silence-num {
+  font-family: var(--font-serif);
+  font-size: clamp(84px, 29vw, 124px);
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  color: var(--holiday);
+}
+
+.silence-unit {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.silence-towns {
+  margin: 4px 0 2px;
+  padding-top: 6px;
   border-top: 1px solid var(--rule);
+  font-size: 16px;
+  line-height: 44px;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.silence-town-link {
+  display: inline-block;
+  min-height: 44px;
+  line-height: 44px;
+  padding: 0 2px;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.silence-town-link:hover,
+.silence-town-link:focus-visible {
+  color: var(--holiday);
+  text-decoration-color: var(--holiday);
+  outline: none;
+}
+
+.silence-town {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.silence-dot {
+  margin: 0 5px;
+  color: var(--ink-muted);
+}
+
+.silence-market-line {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.silence-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 4px;
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.silence-meta-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink-muted);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.silence-meta-link:hover,
+.silence-meta-link:focus-visible {
+  color: var(--ink);
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+.town-search-form {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--rule);
+}
+
+.town-search-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.town-search-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  width: 100%;
+}
+
+.town-input {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.4;
+}
+
+.town-input:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.town-search-btn {
+  flex: 0 0 auto;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  background-color: var(--ink);
+  color: var(--paper);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.town-search-btn:hover,
+.town-search-btn:focus-visible {
+  background-color: var(--paper);
+  color: var(--ink);
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
+}
+
+.town-result {
+  margin-top: 8px;
+}
+
+.town-result:empty {
+  margin-top: 0;
+}
+
+.town-result-verdict {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.town-result-verdict.is-silent {
+  color: var(--holiday);
+}
+
+.town-result-market {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.town-result-note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.town-result-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+  margin-top: 2px;
+}
+
+.town-result-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.town-result-link:hover,
+.town-result-link:focus-visible {
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+.town-share-btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.town-share-btn:hover,
+.town-share-btn:focus-visible {
+  background-color: var(--ink);
+  color: var(--paper);
+  outline: none;
+}
+
+.town-share-status {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.town-share-status:empty {
+  margin: 0;
+}
+
+.town-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.town-choice-btn,
+.town-choice-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ink);
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.town-choice-btn:hover,
+.town-choice-btn:focus-visible,
+.town-choice-link:hover,
+.town-choice-link:focus-visible {
+  background-color: var(--ink);
+  color: var(--paper);
+  outline: none;
+}
+
+/* 고장 화면 (/town/<slug>/) 및 목록 (/town/) */
+.town-header {
+  padding: 10px 0 12px;
+  border-top: 1px solid var(--rule-strong);
   border-bottom: 1px solid var(--rule);
+}
+
+.town-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.2;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.town-region-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.town-verdict {
+  margin: 10px 0 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.town-verdict.is-silent {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: var(--holiday);
+}
+
+.town-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 12px;
+}
+
+.town-city-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.town-city-link:hover,
+.town-city-link:focus-visible {
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+.town-markets-section,
+.town-method-section,
+.town-index-section {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--rule);
+}
+
+.town-mkt-next {
+  margin: 4px 0 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.town-method-text {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--ink-muted);
+  word-break: keep-all;
+}
+
+.town-bottom-nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--rule);
+}
+
+.town-bottom-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--rule);
+}
+
+.town-bottom-link:hover,
+.town-bottom-link:focus-visible {
+  text-decoration-color: var(--ink);
+  outline: none;
+}
+
+.town-silent-heading {
+  color: var(--holiday);
+}
+
+.town-prov-group {
+  margin-top: 12px;
+}
+
+.town-prov-heading {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.town-index-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.town-index-item {
+  border-top: 1px solid var(--rule);
+}
+
+.town-index-item:first-child {
+  border-top: none;
+}
+
+.town-index-link {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 2px;
+  color: var(--ink);
+  text-decoration: none;
+  word-break: keep-all;
+}
+
+.town-index-link:hover .town-index-name,
+.town-index-link:focus-visible .town-index-name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.town-index-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.town-index-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-align: right;
+  max-width: 55%;
+  overflow-wrap: anywhere;
 }
 
 .saved-cities-label {
@@ -928,7 +1429,7 @@ a {
 
 /* 전체 추천 여행지 접기 목록 */
 .all-cities-fold {
-  margin: 0 0 12px;
+  margin: 10px 0 4px;
   border: 1px solid var(--ink);
 }
 
@@ -2432,6 +2933,18 @@ a {
     font-size: 28px;
   }
 
+  .town-title {
+    font-size: 28px;
+  }
+
+  .silence-num {
+    font-size: clamp(72px, 24vw, 96px);
+  }
+
+  .silence-towns {
+    font-size: 13px;
+  }
+
   .road-title {
     font-size: 28px;
   }
@@ -2496,4 +3009,16 @@ a {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* 고장 화면은 돌아가기 줄 위에 줄을 긋지 않는다 */
+.page-town .city-topbar,
+.page-towns .city-topbar {
+  border-top: 0;
+}
+
+/* 목록 화면: 머리글 아래 줄이 두 번 그어지지 않게 */
+.town-header + .town-index-section {
+  margin-top: 4px;
+  border-top: 0;
 }

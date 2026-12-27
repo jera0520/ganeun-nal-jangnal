@@ -21,3 +21,18 @@ region,market,action,cycle,address,lat,lon,source,note
 경남 남해군,이동공설시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
 충남 부여군,부여 새시장,check,,,,,,다른 공공 안내에서 장날을 찾지 못함
 경남 하동군,옥종공설시장,addr,,경상남도 하동군 옥종면 옥종시장길 5,,,,원본 도로명은 옥종사장길(오타)
+제주 서귀포시,중문오일시장,add,3일+8일,제주특별자치도 서귀포시 천제연로188번길 12,33.2505829,126.4239475,https://www.jeju.go.kr/industry/businesssupport/traditional.htm,원본은 매일 여는 시장으로만 적음. 제주특별자치도 안내는 3·8일
+충북 음성군,무극시장,add,5일+10일,충청북도 음성군 금왕읍 무극로308번길 12-4,36.99259305,127.5958268,https://chungbuk.go.kr/www/selectBbsNttView.do?bbsNo=2433&key=4815&nttNo=274654,원본은 매일 여는 시장으로만 적음. 충청북도 안내는 5·10일
+충북 음성군,음성시장,add,2일+7일,충청북도 음성군 음성읍 문화1길 14,36.93816594,127.6921265,https://www.ktriptips.com/kor/shopping/132020,원본은 매일 여는 시장으로만 적음. 관광 안내는 2·7일
+경북 울진군,후포시장,fix,3일+8일,,,,https://www.uljin.go.kr/images/02_tour/sub04/pdf/gunji_129_%EC%9A%B8%EC%A7%84%EA%B5%B0%20%EC%8B%9C%EC%9E%A5%20%EA%B0%9C%EC%84%A4%20%EC%83%81%ED%99%A9.pdf,원본 4일+9일. 울진군지는 3·8일
+경북 울진군,흥부시장,drop,,,,,https://www.uljin.go.kr/images/02_tour/sub04/pdf/gunji_129_%EC%9A%B8%EC%A7%84%EA%B5%B0%20%EC%8B%9C%EC%9E%A5%20%EA%B0%9C%EC%84%A4%20%EC%83%81%ED%99%A9.pdf,원본 3일+8일과 주소(울진읍)가 울진군지와 다름. 아래 줄로 바꿈
+경북 울진군,흥부시장,add,1일+6일,경상북도 울진군 북면 부구리,,,https://www.uljin.go.kr/images/02_tour/sub04/pdf/gunji_129_%EC%9A%B8%EC%A7%84%EA%B5%B0%20%EC%8B%9C%EC%9E%A5%20%EA%B0%9C%EC%84%A4%20%EC%83%81%ED%99%A9.pdf,울진군지: 1997년에 옮기면서 1·6일장
+충북 충주시,목행시장,fix,2일+7일,,,,https://www.inews365.com/news/article.html?no=306268,원본 3일+8일. 지역 신문과 시장 누리집은 2·7일
+경남 거제시,거제읍내시장,fix,4일+9일,,,,https://www.geojenews.co.kr/news/articleView.html?idxno=92828,원본 3일+8일. 지역 신문 두 곳은 4·9일
+전남 해남군,산정5일시장,fix,4일+9일,,,,https://www.kitvnews.co.kr/news/article.html?no=1639887,2026년에 땅끝송지장으로 이름과 장날이 바뀜(원본 2일+7일)
+전남 고흥군,동강전통시장,fix,1일+6일,,,,https://encykorea.aks.ac.kr/Article/E0004068,원본 4일+9일. 한국민족문화대백과는 1·6일
+경북 의성군,봉양시장,fix,4일+9일,,,,https://www.usc.go.kr/ko/page.do?mnu_uid=553&,원본 5일+10일. 의성군 안내는 4·9일
+충남 금산군,마전시장,check,,,,,https://encykorea.aks.ac.kr/Article/E0007790,"한국민족문화대백과는 2·7일, 지역 신문은 4·9일로 엇갈림"
+충북 충주시,충주자유시장,check,,,,,https://access.visitkorea.or.kr/ms/detail.do?cotId=7b4f965c-86f8-43ba-a762-dc7fa8dd4ca5,한국관광공사 안내에는 상설시장으로만 나옴
+전북 익산시,익산남부시장,check,,,,,http://www.jjn.co.kr/news/articleView.html?idxno=792416,지역 신문에는 상설시장으로만 나옴
+전북 익산시,익산장(익산북부장),drop,,,,,https://access.visitkorea.or.kr/ms/detail.do?cotId=bcc40848-c7a0-4443-be2e-633fd3ed64ed,북부시장과 같은 장이라 하나만 둠

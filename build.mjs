@@ -25,6 +25,8 @@ import {
   renderQuestionPage,
   renderQuestionsIndexPage,
   renderRoadPage,
+  renderTownPage,
+  renderTownsIndexPage,
 } from './src/templates.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -41,6 +43,8 @@ export function loadDataset({
   placesCsvPath = path.join(__dirname, 'data/places.csv'),
   marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
   marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+  townsCsvPath = path.join(__dirname, 'data/towns.csv'),
+  silenceJsonPath = path.join(__dirname, 'data/genrank/silence.json'),
 } = {}) {
   const week = JSON.parse(fs.readFileSync(weekJsonPath, 'utf8'));
   const weekStart = week.week_start || '';
@@ -355,6 +359,89 @@ export function loadDataset({
 
   const questionTexts = Object.fromEntries(enrichedQuestions.map((q) => [q.slug, q.text]));
 
+  // 5) 151개 시·군 표(towns.csv)와 침묵 집계(silence.json) 결합
+  const silenceRaw =
+    silenceJsonPath && fs.existsSync(silenceJsonPath)
+      ? JSON.parse(fs.readFileSync(silenceJsonPath, 'utf8'))
+      : {
+          weeks: [],
+          answers: 0,
+          models: modelsCount,
+          questions: enrichedQuestions.length,
+          found: [],
+        };
+  const foundEntries = Array.isArray(silenceRaw.found) ? silenceRaw.found : [];
+  const foundWeekByRegion = new Map(
+    foundEntries
+      .filter((f) => f && f.region)
+      .map((f) => [String(f.region).trim(), String(f.week || '').trim()])
+  );
+
+  const towns = [];
+  if (townsCsvPath && fs.existsSync(townsCsvPath)) {
+    const townsRows = parseCSV(fs.readFileSync(townsCsvPath, 'utf8'));
+    const townsHeader = (townsRows[0] || []).map((h) => h.trim());
+    const colTRegion = townsHeader.indexOf('region');
+    const colTExample = townsHeader.indexOf('example');
+    const colTPatterns = townsHeader.indexOf('name_patterns');
+    const colTPlaces = townsHeader.indexOf('places');
+    const usedTownSlugs = new Set();
+
+    for (let i = 1; i < townsRows.length; i++) {
+      const r = townsRows[i];
+      if (!r || r.every((c) => !c || !c.trim())) continue;
+      const region = colTRegion >= 0 ? (r[colTRegion] || '').trim() : '';
+      if (!region) continue;
+      const example = colTExample >= 0 ? (r[colTExample] || '').trim() : '';
+      const namePatterns = colTPatterns >= 0 ? (r[colTPatterns] || '').trim() : '';
+      const placesRaw = colTPlaces >= 0 ? (r[colTPlaces] || '').trim() : '';
+      const foundWeek = foundWeekByRegion.get(region) || null;
+      const silent = Boolean(namePatterns) && !foundWeek;
+
+      let slug = slugifyRegion(region);
+      if (usedTownSlugs.has(slug)) {
+        let suffix = 2;
+        while (usedTownSlugs.has(`${slug}-${suffix}`)) suffix++;
+        slug = `${slug}-${suffix}`;
+      }
+      usedTownSlugs.add(slug);
+
+      const displayName = formatRegionDisplayName(region);
+      const townMarkets = (marketsByRegion.get(region) || [])
+        .slice()
+        .sort((a, b) => a.name.localeCompare(b.name, 'ko'));
+      const linkedCity = citiesByRegion.get(region) || null;
+
+      towns.push({
+        region,
+        province: region.split(/\s+/)[0] || '',
+        displayName,
+        slug,
+        silent,
+        foundWeek,
+        tracked: Boolean(namePatterns),
+        example,
+        namePatterns,
+        places: placesRaw,
+        markets: townMarkets,
+        citySlug: linkedCity ? linkedCity.slug : null,
+      });
+    }
+  }
+
+  const silentTowns = towns.filter((t) => t.silent);
+  const silentWithMarketCount = silentTowns.filter((t) => t.markets.length > 0).length;
+  const silence = {
+    weeks: Array.isArray(silenceRaw.weeks) ? silenceRaw.weeks.slice() : [],
+    answers: Number(silenceRaw.answers) || 0,
+    models: Number(silenceRaw.models) || modelsCount,
+    questions: Number(silenceRaw.questions) || enrichedQuestions.length,
+    found: foundEntries.map((f) => ({ region: f.region, week: f.week })),
+    silentCount: silentTowns.length,
+    silentWithMarketCount,
+    totalTowns: towns.length,
+  };
+
   return {
     sourceUrl,
     weekStart,
@@ -378,6 +465,8 @@ export function loadDataset({
       weekPairsSkippedNoPlace,
     },
     cities,
+    towns,
+    silence,
   };
 }
 
@@ -408,7 +497,7 @@ function writeFileEnsuringDir(filePath, content) {
   fs.writeFileSync(filePath, content, 'utf8');
 }
 
-function buildSitemapXml({ siteUrl, basePath, dates, cities, questions = [] }) {
+function buildSitemapXml({ siteUrl, basePath, dates, cities, questions = [], towns = [] }) {
   const origin = `${siteUrl}${basePath}`;
   const urls = [
     `${origin}/`,
@@ -417,6 +506,9 @@ function buildSitemapXml({ siteUrl, basePath, dates, cities, questions = [] }) {
     ...cities.map((c) => `${origin}/city/${c.slug}/`),
     `${origin}/q/`,
     ...questions.map((q) => `${origin}/q/${q.slug}/`),
+    ...(towns.length > 0
+      ? [`${origin}/town/`, ...towns.map((t) => `${origin}/town/${t.slug}/`)]
+      : []),
   ];
   const entries = urls.map((u) => `  <url><loc>${u}</loc></url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>
@@ -438,6 +530,8 @@ export function generateSiteFiles({
   placesCsvPath = path.join(__dirname, 'data/places.csv'),
   marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
   marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+  townsCsvPath = path.join(__dirname, 'data/towns.csv'),
+  silenceJsonPath = path.join(__dirname, 'data/genrank/silence.json'),
   todayStr = process.env.BUILD_DATE || getTodayKST(),
   pastDays = 30,
   futureDays = 60,
@@ -453,6 +547,8 @@ export function generateSiteFiles({
     placesCsvPath,
     marketCsvPath,
     marketFixesCsvPath,
+    townsCsvPath,
+    silenceJsonPath,
   });
 
   const { dates, startDate, endDate } = buildDateRange(todayStr, {
@@ -514,6 +610,39 @@ export function generateSiteFiles({
         return entry;
       }),
     })),
+    silence: {
+      weeks: dataset.silence.weeks,
+      answers: dataset.silence.answers,
+      models: dataset.silence.models,
+      questions: dataset.silence.questions,
+      silentCount: dataset.silence.silentCount,
+      silentWithMarketCount: dataset.silence.silentWithMarketCount,
+      totalTowns: dataset.silence.totalTowns,
+    },
+    towns: dataset.towns.map((t) => {
+      const entry = {
+        region: t.region,
+        displayName: t.displayName,
+        slug: t.slug,
+        silent: t.silent,
+        example: t.example,
+        markets: t.markets.map((m) => {
+          const mEntry = {
+            name: m.name,
+            cycle: m.cycle,
+            slots: m.slots,
+          };
+          if (m.forceCheck) {
+            mEntry.forceCheck = true;
+            mEntry.forceCheckReason = m.forceCheckReason || '다른 안내로 확인 안 됨';
+          }
+          return mEntry;
+        }),
+      };
+      if (t.foundWeek) entry.foundWeek = t.foundWeek;
+      if (t.citySlug) entry.citySlug = t.citySlug;
+      return entry;
+    }),
   };
   files.set('data.js', `window.__JANGNAL_DATA__ = ${JSON.stringify(clientData)};\n`);
 
@@ -523,6 +652,8 @@ export function generateSiteFiles({
     renderDayPage({
       dateStr: todayStr,
       cities: dataset.cities,
+      towns: dataset.towns,
+      silence: dataset.silence,
       modelsCount: dataset.modelsCount,
       questionsCount: dataset.questionsCount,
       weekStart: dataset.weekStart,
@@ -649,6 +780,43 @@ export function generateSiteFiles({
     );
   }
 
+  // 5-b) 고장 목록 (/town/) 및 고장별 정적 HTML (/town/<slug>/)
+  if (dataset.towns.length > 0) {
+    files.set(
+      'town/index.html',
+      renderTownsIndexPage({
+        towns: dataset.towns,
+        silence: dataset.silence,
+        weekStart: dataset.weekStart,
+        sourceUrl: dataset.sourceUrl,
+        dataDate: dataset.dataDate,
+        hasDraftNote: dataset.hasDraftNote,
+        basePath,
+        siteUrl,
+        inlineCss: cssBuilt,
+      })
+    );
+    for (const town of dataset.towns) {
+      files.set(
+        `town/${town.slug}/index.html`,
+        renderTownPage({
+          town,
+          silence: dataset.silence,
+          todayStr,
+          weekStart: dataset.weekStart,
+          sourceUrl: dataset.sourceUrl,
+          dataDate: dataset.dataDate,
+          hasDraftNote: dataset.hasDraftNote,
+          basePath,
+          siteUrl,
+          startDate,
+          endDate,
+          inlineCss: cssBuilt,
+        })
+      );
+    }
+  }
+
   // 6) 404.html, sitemap.xml, robots.txt
   files.set(
     '404.html',
@@ -670,6 +838,7 @@ export function generateSiteFiles({
       dates,
       cities: dataset.cities,
       questions: dataset.questions,
+      towns: dataset.towns,
     })
   );
   files.set('robots.txt', buildRobotsTxt({ siteUrl, basePath }));
@@ -691,6 +860,8 @@ export function buildSite({
   placesCsvPath = path.join(__dirname, 'data/places.csv'),
   marketCsvPath = path.join(__dirname, 'data/market/market_cp949.csv'),
   marketFixesCsvPath = path.join(__dirname, 'data/market_fixes.csv'),
+  townsCsvPath = path.join(__dirname, 'data/towns.csv'),
+  silenceJsonPath = path.join(__dirname, 'data/genrank/silence.json'),
   todayStr = process.env.BUILD_DATE || getTodayKST(),
   pastDays = 30,
   futureDays = 60,
@@ -705,6 +876,8 @@ export function buildSite({
     placesCsvPath,
     marketCsvPath,
     marketFixesCsvPath,
+    townsCsvPath,
+    silenceJsonPath,
     todayStr,
     pastDays,
     futureDays,

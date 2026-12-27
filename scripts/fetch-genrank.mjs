@@ -17,8 +17,10 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const API_BASE = 'https://www.genrank.com/api/v2';
 const DEFAULT_WEEK_PATH = path.join(ROOT_DIR, 'data', 'genrank', 'week.json');
+const DEFAULT_SILENCE_PATH = path.join(ROOT_DIR, 'data', 'genrank', 'silence.json');
 const QUESTIONS_PATH = path.join(ROOT_DIR, 'data', 'genrank', 'questions.json');
 const DEFAULT_PLACES_PATH = path.join(ROOT_DIR, 'data', 'places.csv');
+const DEFAULT_TOWNS_PATH = path.join(ROOT_DIR, 'data', 'towns.csv');
 
 const MARKET_QUESTION = 'shopping-best-general-4';
 const MARKET_PATTERN =
@@ -133,6 +135,99 @@ function loadPlaceNames(csvPath) {
     }
   }
   return names;
+}
+
+export function loadTowns(csvPath = DEFAULT_TOWNS_PATH) {
+  const raw = fs.readFileSync(csvPath, 'utf8');
+  const rows = parseCsvRows(raw);
+  if (rows.length === 0) return [];
+  const header = rows[0].map((h) => h.trim());
+  const colRegion = header.indexOf('region');
+  const colExample = header.indexOf('example');
+  const colPatterns = header.indexOf('name_patterns');
+  const colPlaces = header.indexOf('places');
+  const towns = [];
+  for (let i = 1; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row || row.every((c) => !c || !c.trim())) continue;
+    const region = colRegion >= 0 ? (row[colRegion] || '').trim() : '';
+    if (!region) continue;
+    towns.push({
+      region,
+      example: colExample >= 0 ? (row[colExample] || '').trim() : '',
+      name_patterns: colPatterns >= 0 ? (row[colPatterns] || '').trim() : '',
+      places: colPlaces >= 0 ? (row[colPlaces] || '').trim() : '',
+    });
+  }
+  return towns;
+}
+
+function stripUrls(text) {
+  return String(text || '')
+    .replace(/https?:\/\/[^\s<>"')\]}]+/gi, ' ')
+    .replace(/\bwww\.[^\s<>"')\]}]+/gi, ' ');
+}
+
+function splitSemi(val) {
+  if (Array.isArray(val)) {
+    return val.map((v) => String(v || '').trim()).filter(Boolean);
+  }
+  return String(val || '')
+    .split(';')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+export function updateSilence(silence, towns, resultsPayload) {
+  const prev = silence && typeof silence === 'object' ? silence : {};
+  const counts = { ...(prev.counts || {}) };
+  const found = Array.isArray(prev.found)
+    ? prev.found.map((entry) => ({ region: entry.region, week: entry.week }))
+    : [];
+  const results = Array.isArray(resultsPayload?.results) ? resultsPayload.results : [];
+
+  // 답은 그 답을 물은 주에 넣는다. 같은 주를 다시 받으면 더 많이 받은 쪽의 수를 쓴다.
+  const textsByWeek = new Map();
+  for (const r of results) {
+    const week = typeof r?.week_start === 'string' ? r.week_start : '';
+    if (!week) continue;
+    if (!textsByWeek.has(week)) textsByWeek.set(week, []);
+    for (const a of r.responses || []) {
+      if (a?.response_text) textsByWeek.get(week).push(stripUrls(a.response_text));
+    }
+  }
+
+  const foundRegions = new Set(found.map((f) => f.region));
+  for (const week of [...textsByWeek.keys()].sort()) {
+    const texts = textsByWeek.get(week);
+    if (texts.length === 0) continue;
+    counts[week] = Math.max(Number(counts[week]) || 0, texts.length);
+    for (const town of Array.isArray(towns) ? towns : []) {
+      if (!town || !town.region || foundRegions.has(town.region)) continue;
+      const rawPatterns = splitSemi(town.name_patterns ?? town.namePatterns);
+      if (rawPatterns.length === 0) continue;
+      const regexes = rawPatterns.map((pat) => new RegExp(pat));
+      const placeList = splitSemi(town.places);
+      const matched = texts.some(
+        (text) => regexes.some((re) => re.test(text)) || placeList.some((pl) => text.includes(pl))
+      );
+      if (matched) {
+        found.push({ region: town.region, week });
+        foundRegions.add(town.region);
+      }
+    }
+  }
+
+  const weeks = Object.keys(counts).sort();
+  const firstModels = Array.isArray(results[0]?.models) ? results[0].models : [];
+  return {
+    weeks,
+    counts: Object.fromEntries(weeks.map((w) => [w, counts[w]])),
+    answers: weeks.reduce((sum, w) => sum + counts[w], 0),
+    models: Number(prev.models) || firstModels.length,
+    questions: Number(prev.questions) || results.length,
+    found,
+  };
 }
 
 function parseRetryAfterSeconds(headerValue, bodyObj) {
@@ -442,6 +537,27 @@ async function main() {
   if (answers < expected * 0.8) {
     throw new Error(`답이 ${answers}개뿐이라(예상 ${expected}개) 저장하지 않습니다. 지난주 자료를 그대로 둡니다.`);
   }
+  // 침묵 집계를 먼저 적는다. 여기서 멈춰도 week.json이 지난주 그대로라 다음 실행이 다시 받는다.
+  if (path.resolve(outPath) === path.resolve(DEFAULT_WEEK_PATH)) {
+    const currentSilence = fs.existsSync(DEFAULT_SILENCE_PATH)
+      ? JSON.parse(fs.readFileSync(DEFAULT_SILENCE_PATH, 'utf8'))
+      : {
+          weeks: [],
+          answers: 0,
+          models: weekData.models.length,
+          questions: weekData.questions.length,
+          found: [],
+        };
+    const towns = fs.existsSync(DEFAULT_TOWNS_PATH) ? loadTowns(DEFAULT_TOWNS_PATH) : [];
+    const nextSilence = updateSilence(currentSilence, towns, resultsPayload);
+    if (JSON.stringify(nextSilence) !== JSON.stringify(currentSilence)) {
+      writeJsonAtomically(DEFAULT_SILENCE_PATH, nextSilence);
+      console.log(
+        `침묵 집계 갱신: ${DEFAULT_SILENCE_PATH} (주=${nextSilence.weeks.length}, 답=${nextSilence.answers}, 새로 찾은 고장=${nextSilence.found.length}곳)`
+      );
+    }
+  }
+
   writeJsonAtomically(outPath, weekData);
 
   console.log(
@@ -456,7 +572,9 @@ async function main() {
   }
 }
 
-main().catch((err) => {
-  console.error(`실패: ${err.message}`);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === __filename) {
+  main().catch((err) => {
+    console.error(`실패: ${err.message}`);
+    process.exit(1);
+  });
+}

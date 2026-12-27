@@ -347,7 +347,11 @@ function independentVerifyFindings(site, todayStr) {
 
   const itemCount = (findingsHtml.match(/<li class="finding-item">/g) || []).length;
   const methodCount = (findingsHtml.match(/<p class="finding-method">/g) || []).length;
-  const expectedCount = 2 + (seenMarkets.size > 0 ? 1 : 0) + (road3Sats > 0 ? 1 : 0);
+  const expectedCount =
+    2 +
+    (ds.silence && ds.silence.silentCount > 0 ? 1 : 0) +
+    (seenMarkets.size > 0 ? 1 : 0) +
+    (road3Sats > 0 ? 1 : 0);
   assert.equal(itemCount, expectedCount, `${todayStr}: 항목 수`);
   assert.equal(methodCount, expectedCount, `${todayStr}: 셈 줄 수`);
 
@@ -370,7 +374,7 @@ for (const ds of PINNED_DATES) {
 }
 
 // ==================== 1. 내 여행지 ====================
-test('1-1. 첫 HTML에 빈 상태 글이 sheet-top-meta 바로 아래에 있고 날짜 화면에는 없다', () => {
+test('1-1. 첫 HTML에 빈 상태 글이 day-controls 바로 아래에 있고 여행지부터 고르기는 day-road-box 바로 아래에 있으며 날짜 화면에는 없다', () => {
   for (const ds of PINNED_DATES) {
     const site = pinnedSites.get(ds);
     const homeHtml = site.files.get('index.html');
@@ -379,12 +383,18 @@ test('1-1. 첫 HTML에 빈 상태 글이 sheet-top-meta 바로 아래에 있고 
     assert.ok(homeHtml.includes('id="saved-cities-box"'), `${ds}: 첫 화면에 saved-cities-box 누락`);
     assert.ok(homeHtml.includes(emptyText), `${ds}: 첫 HTML 빈 상태 글 누락`);
 
-    const idxTopMeta = homeHtml.indexOf('class="sheet-top-meta"');
-    const idxSaved = homeHtml.indexOf('id="saved-cities-box"');
     const idxDateStage = homeHtml.indexOf('id="date-stage"');
+    const idxControls = homeHtml.indexOf('class="day-controls"');
+    const idxSaved = homeHtml.indexOf('id="saved-cities-box"');
+    const idxRoad = homeHtml.indexOf('id="day-road-box"');
+    const idxAllCities = homeHtml.indexOf('class="all-cities-fold"');
     assert.ok(
-      idxTopMeta >= 0 && idxSaved > idxTopMeta && idxSaved < idxDateStage,
-      `${ds}: saved-cities-box는 sheet-top-meta 아래, date-stage 위에 있어야 함`
+      idxDateStage >= 0 &&
+        idxControls > idxDateStage &&
+        idxSaved > idxControls &&
+        idxRoad > idxSaved &&
+        idxAllCities > idxRoad,
+      `${ds}: saved-cities-box는 day-controls 아래·day-road-box 위, all-cities-fold는 day-road-box 아래에 있어야 함`
     );
 
     const dayHtml = site.files.get(`d/${ds}/index.html`);

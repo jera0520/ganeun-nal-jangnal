@@ -1676,11 +1676,36 @@ export function formatFindings({
   weekStart = '',
   todayStr = '',
   dataDate = '',
+  silence = null,
 } = {}) {
   const count = Number(modelsCount) || 0;
   const qCount = Number(questionsCount) || 0;
   const weekLabel = formatKoreanWeek(weekStart);
   const items = [];
+
+  // 0) AI가 한 번도 말하지 않은 시·군 사실과 세는 법
+  if (silence && Number(silence.silentCount) > 0 && Number(silence.totalTowns) > 0) {
+    const weeksCount = Array.isArray(silence.weeks) ? silence.weeks.length : 0;
+    const weeksPart =
+      weeksCount === 1
+        ? '한 주 동안 '
+        : weeksCount === 2
+          ? '두 주 동안 '
+          : weeksCount > 2
+            ? `${weeksCount}주 동안 `
+            : '';
+    const sModels = Number(silence.models) || count;
+    const sQuestions = Number(silence.questions) || qCount;
+    const sAnswers = Number(silence.answers) || 0;
+    const sTotal = Number(silence.totalTowns) || 0;
+    const sSilent = Number(silence.silentCount) || 0;
+    const sWithMarket = Number(silence.silentWithMarketCount) || 0;
+    items.push({
+      id: 'silence-finding',
+      text: `AI ${sModels}곳에 국내 여행 질문 ${sQuestions}개를 ${weeksPart}물은 답 ${sAnswers}개에, 경기·강원·충청·전라·경상의 시·군 ${sTotal}곳 가운데 ${sSilent}곳은 이름도 명소도 한 번도 나오지 않았습니다. 그 가운데 ${sWithMarket}곳에는 오일장이 섭니다.`,
+      method: formatSilenceMethod(silence),
+    });
+  }
 
   // 1) AI 답 가운데 장날을 알려 준 답 수
   const baseMarketTalk =
@@ -2196,6 +2221,219 @@ export function formatKoreanDate(dateStr) {
   if (!p) return dateStr || '';
   const wd = getWeekdayInfo(dateStr);
   return `${p.year}년 ${p.month}월 ${p.day}일 (${wd.short})`;
+}
+
+// ==================== 151개 시·군 침묵 집계·찾기·문장 도우미 ====================
+export function hasBatchim(word) {
+  const s = String(word || '').trim();
+  if (!s) return false;
+  const last = s[s.length - 1];
+  const code = last.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    return (code - 0xac00) % 28 !== 0;
+  }
+  if (/[013678]/.test(last)) return true;
+  return false;
+}
+
+export function withEunNeun(word) {
+  const s = String(word || '').trim();
+  if (!s) return '';
+  return `${s}${hasBatchim(s) ? '은' : '는'}`;
+}
+
+export function getTownSubjectName(town) {
+  const region = String((town && town.region) || '').trim();
+  if (!region) return '';
+  const parts = region.split(/\s+/);
+  if (parts.length < 2) return region;
+  const sigungu = parts[1];
+  const base = sigungu.replace(/[시군]$/, '');
+  if (AMBIGUOUS_SHORT_NAMES.has(base)) {
+    return region;
+  }
+  return sigungu;
+}
+
+export function formatTownResultSentence(town, silence) {
+  const subject = withEunNeun(getTownSubjectName(town));
+  if (!subject) return '';
+  const answers = Number(silence && silence.answers) || 0;
+  if (town && town.silent) {
+    return `${subject} AI 답 ${answers}개에 한 번도 나오지 않았습니다.`;
+  }
+  if (town && town.example) {
+    return `${subject} AI 답에 나왔습니다. 예: ${town.example}`;
+  }
+  if (town && town.foundWeek) {
+    return `${subject} AI 답에 나왔습니다. (${formatKoreanWeek(town.foundWeek)})`;
+  }
+  return `${subject} AI 답에 나왔습니다.`;
+}
+
+export function formatTownNextMarketLine(markets, fromDateStr) {
+  if (!Array.isArray(markets) || markets.length === 0) {
+    return '전국전통시장표준데이터에는 날을 정해 서는 장이 없습니다.';
+  }
+  const next = getNextMarketDay(markets, fromDateStr);
+  if (!next) {
+    return '전국전통시장표준데이터에는 날을 정해 서는 장이 없습니다.';
+  }
+  const p = parseDateStr(next.dateStr);
+  const wd = getWeekdayInfo(next.dateStr);
+  const md = p ? `${p.month}월 ${p.day}일(${wd.short})` : next.dateStr;
+  const names = next.markets.map((m) => m.name).join(' · ');
+  const checkSuffix = next.status === 'needs_check' ? ' (확인 필요)' : '';
+  return `다음 장날 ${md} ${names}${checkSuffix}`;
+}
+
+export function formatSilenceWeeks(weeks) {
+  const list = Array.isArray(weeks) ? weeks.filter(Boolean) : [];
+  if (list.length === 0) return '';
+  if (list.length === 1) return formatKoreanWeek(list[0]);
+  const parts = list.map((w) => ({ raw: w, p: parseDateStr(w) }));
+  if (list.length === 2) {
+    const a = parts[0];
+    const b = parts[1];
+    if (a.p && b.p) {
+      const first = `${a.p.year}년 ${a.p.month}월 ${a.p.day}일 주`;
+      if (a.p.year === b.p.year && a.p.month === b.p.month) {
+        return `${first}와 ${b.p.day}일 주`;
+      }
+      if (a.p.year === b.p.year) {
+        return `${first}와 ${b.p.month}월 ${b.p.day}일 주`;
+      }
+      return `${first}와 ${b.p.year}년 ${b.p.month}월 ${b.p.day}일 주`;
+    }
+    return `${formatKoreanWeek(list[0])}와 ${formatKoreanWeek(list[1])}`;
+  }
+  const labels = [];
+  let prev = null;
+  for (const item of parts) {
+    if (!item.p) {
+      labels.push(item.raw);
+      prev = null;
+      continue;
+    }
+    if (prev && prev.year === item.p.year && prev.month === item.p.month) {
+      labels.push(`${item.p.day}일 주`);
+    } else if (prev && prev.year === item.p.year) {
+      labels.push(`${item.p.month}월 ${item.p.day}일 주`);
+    } else {
+      labels.push(`${item.p.year}년 ${item.p.month}월 ${item.p.day}일 주`);
+    }
+    prev = item.p;
+  }
+  return labels.join(', ');
+}
+
+export function formatSilenceMethod(silence) {
+  const weeksLabel = formatSilenceWeeks(silence && silence.weeks);
+  const models = Number(silence && silence.models) || 0;
+  const questions = Number(silence && silence.questions) || 0;
+  const answers = Number(silence && silence.answers) || 0;
+  const lead = weeksLabel
+    ? `셈: GenRank.com의 ${weeksLabel}, AI ${models}곳에 질문 ${questions}개를 물은 답 ${answers}개.`
+    : `셈: GenRank.com의 AI ${models}곳에 질문 ${questions}개를 물은 답 ${answers}개.`;
+  return `${lead} 시·군 이름이나 그 안의 산·절·바다·축제·시장이 나오면 나온 것으로 쳤습니다. 여러 고장에 걸친 산과 세계유산은 걸친 고장 모두 나온 것으로 쳤고, 강이나 남해안처럼 넓은 이름만 나온 것은 뺐습니다. 특별시·광역시·세종·제주는 세지 않았습니다.`;
+}
+
+function normalizeTownQuery(raw) {
+  let q = String(raw || '').trim().replace(/\s+/g, ' ');
+  if (!q) return '';
+  // 시장 주소에 적힌 시·도 이름으로도 찾는다
+  if (/^전남광주통합특별시/.test(q)) {
+    q = (/[시군]$/.test(q) ? '전남 ' : '광주 ') + q.replace(/^전남광주통합특별시\s*/, '');
+  }
+  for (const [full, short] of Object.entries(PROVINCE_SHORT)) {
+    if (q.startsWith(full)) {
+      q = short + q.slice(full.length);
+      break;
+    }
+  }
+  return q.trim();
+}
+
+export function searchTowns(query, towns = [], cities = []) {
+  const q = normalizeTownQuery(query);
+  if (!q) return { kind: 'empty', towns: [], cities: [] };
+  const qCompact = q.replace(/\s+/g, '');
+
+  const townRegionSet = new Set();
+  const matchedTowns = [];
+  for (const t of Array.isArray(towns) ? towns : []) {
+    if (!t || !t.region) continue;
+    townRegionSet.add(t.region);
+    const parts = t.region.split(/\s+/);
+    const sido = parts[0] || '';
+    const sigungu = parts[1] || sido;
+    const base = sigungu.replace(/[시군]$/, '');
+    const display = t.displayName || formatRegionDisplayName(t.region);
+    const keys = new Set([
+      t.region,
+      `${sido} ${base}`,
+      `${sido}${sigungu}`,
+      `${sido}${base}`,
+      display,
+      display.replace(/\s+/g, ''),
+      sigungu,
+      base,
+    ]);
+    if (keys.has(q) || keys.has(qCompact)) {
+      matchedTowns.push(t);
+    }
+  }
+
+  const matchedCities = [];
+  for (const c of Array.isArray(cities) ? cities : []) {
+    if (!c || !c.region || townRegionSet.has(c.region)) continue;
+    const parts = c.region.split(/\s+/);
+    const display = c.displayName || formatRegionDisplayName(c.region);
+    const keys = new Set([c.region, display, display.replace(/\s+/g, '')]);
+    if (parts.length === 1) {
+      const metro = parts[0];
+      if (metro === '서울') {
+        keys.add('서울특별시');
+        keys.add('서울시');
+      } else if (metro === '세종') {
+        keys.add('세종특별자치시');
+        keys.add('세종시');
+      } else {
+        keys.add(`${metro}광역시`);
+        if (metro !== '광주') {
+          keys.add(`${metro}시`);
+        }
+      }
+    } else {
+      const sido = parts[0];
+      const sigungu = parts[1];
+      const base = sigungu.replace(/[시군]$/, '');
+      keys.add(`${sido} ${base}`);
+      keys.add(`${sido}${sigungu}`);
+      keys.add(`${sido}${base}`);
+      keys.add(sigungu);
+      keys.add(base);
+      if (sido === '제주') {
+        keys.add('제주');
+        keys.add('제주도');
+        keys.add('제주특별자치도');
+      }
+    }
+    if (keys.has(q) || keys.has(qCompact)) {
+      matchedCities.push(c);
+    }
+  }
+
+  if (matchedTowns.length === 1 && matchedCities.length === 0) {
+    return { kind: 'town', town: matchedTowns[0], towns: matchedTowns, cities: [] };
+  }
+  if (matchedTowns.length === 0 && matchedCities.length > 0) {
+    return { kind: 'metro', towns: [], cities: matchedCities };
+  }
+  if (matchedTowns.length + matchedCities.length >= 2) {
+    return { kind: 'ambiguous', towns: matchedTowns, cities: matchedCities };
+  }
+  return { kind: 'none', towns: [], cities: [] };
 }
 
 // 좌표가 있으면 카카오맵 핀 링크(이름으로 검색되지 않는 장도 자리가 바로 나온다), 없으면 카카오맵 주소 검색

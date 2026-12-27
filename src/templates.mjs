@@ -17,6 +17,10 @@ import {
   formatKoreanWeek,
   formatRoadChain,
   formatRoadDaysLabel,
+  formatSilenceMethod,
+  formatSilenceWeeks,
+  formatTownNextMarketLine,
+  formatTownResultSentence,
   getAreaLabel,
   getCheckDaysBefore,
   getCityICSExcludedCheckDays,
@@ -83,8 +87,8 @@ function absUrl(siteUrl, basePath, relPath) {
   return `${siteUrl}${withBase(basePath, relPath)}`;
 }
 
-function renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote }) {
-  const weekLabel = formatKoreanWeek(weekStart);
+function renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote, weeks = null }) {
+  const weekLabel = (weeks && formatSilenceWeeks(weeks)) || formatKoreanWeek(weekStart);
   return `<footer class="sheet-footer">
   <div class="imprint-top">
     <a class="imprint-source" href="${escapeHtml(sourceUrl)}" target="_blank" rel="noopener noreferrer">출처: GenRank.com</a>
@@ -122,6 +126,8 @@ ${cssText}
 export function renderDayPage({
   dateStr,
   cities,
+  towns = [],
+  silence = null,
   modelsCount,
   questionsCount = 0,
   weekStart,
@@ -192,7 +198,11 @@ export function renderDayPage({
 
   const canonicalPath = isHome ? '/' : `/d/${dateStr}/`;
   const canonicalUrl = absUrl(siteUrl, basePath, canonicalPath);
-  const ogImageUrl = absUrl(siteUrl, basePath, '/og/home.png');
+  const ogImageUrl = absUrl(
+    siteUrl,
+    basePath,
+    isHome && silence && Number(silence.silentCount) > 0 ? '/og/silence.png' : '/og/home.png'
+  );
 
   const lunarHtml = holiday.name
     ? `<span class="holiday-name">${escapeHtml(holiday.name)}</span><span class="meta-dot" aria-hidden="true">·</span><span>${escapeHtml(lunar.label)}</span>`
@@ -334,10 +344,49 @@ ${hiddenItems.map(renderCityItem).join('\n')}
       ? `\n          <a class="questions-entry-link" href="${escapeHtml(withBase(basePath, '/q/'))}"><span>질문으로 고르기 (${questionsCount}개)</span><span class="questions-entry-arrow" aria-hidden="true">보기</span></a>`
       : '';
 
+  const showSilence = Boolean(isHome && silence && Number(silence.silentCount) > 0);
+
   const findingHtml =
-    findingShortText && marketTalkText
+    !showSilence && findingShortText && marketTalkText
       ? `\n            <p class="sheet-finding"><a class="finding-link" href="#market-talk">${escapeHtml(findingShortText)}</a></p>`
       : '';
+
+  let silenceSectionHtml = '';
+  if (showSilence) {
+    const silentTowns = (Array.isArray(towns) ? towns : []).filter((t, i, all) => t && t.silent);
+    const silentLinksHtml = silentTowns
+      .map(
+        (t, i, all) =>
+          `<span class="silence-town"><a class="silence-town-link" href="${escapeHtml(withBase(basePath, `/town/${t.slug}/`))}">${escapeHtml(t.displayName)}</a>${i < all.length - 1 ? '<span class="silence-dot" aria-hidden="true">·</span>' : ''}</span>`
+      )
+      .join('\n              ');
+    const datalistOptionsHtml = (Array.isArray(towns) ? towns : [])
+      .map((t) => `                <option value="${escapeHtml(t.region)}"></option>`)
+      .join('\n');
+    silenceSectionHtml = `\n          <section class="silence" id="silence" aria-labelledby="silence-heading">
+            <p class="silence-kicker">AI ${Number(silence.models) || modelsCount}곳에 국내 여행을 ${Number(silence.answers) || 0}번 물었습니다</p>
+            <h2 class="silence-heading" id="silence-heading">AI가 한 번도 말하지 않은 고장</h2>
+            <p class="silence-stat"><span class="silence-num">${Number(silence.silentCount) || 0}</span><span class="silence-unit">곳</span></p>
+            <p class="silence-towns">${silentLinksHtml}</p>
+            <p class="silence-market-line">이 가운데 ${Number(silence.silentWithMarketCount) || 0}곳에는 오일장이 섭니다.</p>
+            <p class="silence-links">
+              <a class="silence-meta-link" href="#silence-finding">세는 법</a>
+              <span class="meta-dot" aria-hidden="true">·</span>
+              <a class="silence-meta-link" href="${escapeHtml(withBase(basePath, '/town/'))}">${Number(silence.totalTowns) || towns.length}곳 모두 보기</a>
+            </p>
+            <form class="town-search-form" id="town-search-form" novalidate>
+              <label class="town-search-label" for="town-input">우리 고장은 나왔을까?</label>
+              <div class="town-search-row">
+                <input class="town-input" id="town-input" name="town" type="text" list="town-datalist" placeholder="예: 진도" autocomplete="off">
+                <button type="submit" class="town-search-btn" id="town-search-btn">찾기</button>
+              </div>
+              <datalist id="town-datalist">
+${datalistOptionsHtml}
+              </datalist>
+            </form>
+            <div class="town-result" id="town-result" aria-live="polite"></div>
+          </section>`;
+  }
 
   let bottomFindingsHtml = '';
   if (isHome) {
@@ -350,6 +399,7 @@ ${hiddenItems.map(renderCityItem).join('\n')}
       weekStart,
       todayStr: dateStr,
       dataDate,
+      silence: showSilence ? silence : null,
     });
     if (findings.length > 0) {
       const findingItemsHtml = findings
@@ -361,7 +411,9 @@ ${hiddenItems.map(renderCityItem).join('\n')}
           const textTag =
             f.id === 'market-talk'
               ? `<p class="market-talk-note" id="market-talk">${escapeHtml(f.text)}${linkHtml}</p>`
-              : `<p class="finding-text">${escapeHtml(f.text)}${linkHtml}</p>`;
+              : f.id === 'silence-finding'
+                ? `<p class="finding-text" id="silence-finding">${escapeHtml(f.text)}${linkHtml}</p>`
+                : `<p class="finding-text">${escapeHtml(f.text)}${linkHtml}</p>`;
           const methodTag = f.method
             ? `\n                <p class="finding-method">${escapeHtml(f.method)}</p>`
             : '';
@@ -410,13 +462,7 @@ ${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss
           <div class="sheet-top-meta">
             <p class="sheet-brand">가는 날이 장날</p>
             <p class="sheet-what">AI가 추천한 여행지, 장 서는 날에 가세요.</p>${findingHtml}
-          </div>${savedCitiesHtml}
-          <details class="all-cities-fold">
-            <summary class="all-cities-summary">여행지부터 고르기 (${cities.length}곳)</summary>
-            <ul class="all-cities-list">
-${allCitiesItems}
-            </ul>
-          </details>
+          </div>${silenceSectionHtml}
           <header class="date-stage" id="date-stage">
             <div class="date-core">
               <span class="side-label" id="sheet-month">${parsed.month}월</span>
@@ -433,13 +479,20 @@ ${allCitiesItems}
               <input class="date-input" id="date-input" type="date" value="${escapeHtml(dateStr)}" aria-label="날짜 선택">
             </label>
             <a class="ctrl-btn${hasNextStatic ? '' : ' is-edge'}" id="btn-next" data-nav="next" href="${escapeHtml(nextHref)}"${hasNextStatic ? '' : ' aria-disabled="true"'}>다음 날</a>
-          </nav>
+          </nav>${savedCitiesHtml}
 
           <a class="day-road-box" id="day-road-box" href="${escapeHtml(dayRoadHref)}">
             <span class="day-road-kicker">이날 떠나는 장돌뱅이 길</span>
             <span class="day-road-title" id="day-road-title">${escapeHtml((dayRoad || DAY_ROAD_EMPTY).headline)}</span>
             <span class="day-road-route" id="day-road-route">${escapeHtml((dayRoad || DAY_ROAD_EMPTY).routeText)}</span>
           </a>
+
+          <details class="all-cities-fold">
+            <summary class="all-cities-summary">여행지부터 고르기 (${cities.length}곳)</summary>
+            <ul class="all-cities-list">
+${allCitiesItems}
+            </ul>
+          </details>
 
           <section class="market-section" aria-labelledby="section-title">
             <h1 class="section-title" id="section-title">${escapeHtml(sectionHeading)}</h1>
@@ -1352,6 +1405,279 @@ ${otherAreaItemsHtml}
   <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
   <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
   <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+</body>
+</html>
+`;
+}
+
+export function renderTownPage({
+  town,
+  silence = null,
+  todayStr,
+  weekStart = '',
+  sourceUrl = 'https://www.genrank.com/ko-kr/',
+  dataDate = '',
+  hasDraftNote = false,
+  basePath = '',
+  siteUrl = 'http://localhost:8080',
+  startDate = '',
+  endDate = '',
+  inlineCss,
+}) {
+  const resultSentence = formatTownResultSentence(town, silence);
+  const title = resultSentence;
+  const description = resultSentence;
+  const canonicalUrl = absUrl(siteUrl, basePath, `/town/${town.slug}/`);
+  const ogImageUrl = absUrl(
+    siteUrl,
+    basePath,
+    town.silent ? '/og/silence.png' : '/og/home.png'
+  );
+  const methodText = formatSilenceMethod(silence);
+  const markets = Array.isArray(town.markets) ? town.markets : [];
+
+  // 여행지 화면이 있거나 안 나온 고장의 장은 시·군 안내와 대조했다. 나머지는 자료 그대로다.
+  const uncheckedHtml =
+    town.citySlug || town.tracked
+      ? ''
+      : '\n            <p class="town-method-text">장날은 표준데이터 그대로입니다. 시·군 안내와는 아직 대조하지 않았습니다.</p>';
+  let marketsSectionHtml = '';
+  if (markets.length > 0) {
+    const marketItemsHtml = markets
+      .map((m, idx) => {
+        const has31 = (m.slots || []).includes(1);
+        const cycleSuffix = m.forceCheck
+          ? ' (확인 필요)'
+          : has31
+            ? ' (31일 확인 필요)'
+            : '';
+        const nextLine = formatTownNextMarketLine([m], todayStr);
+        const mapUrl = buildMapUrl(town.region, m);
+        const addrHtml = m.address
+          ? `\n                <p class="mkt-addr">${escapeHtml(m.address)}</p>`
+          : '';
+        return `              <li class="market-detail-item">
+                <div class="mkt-head">
+                  <strong class="mkt-name">${escapeHtml(m.name)}</strong>
+                  <span class="mkt-cycle">${escapeHtml(m.cycle)}${escapeHtml(cycleSuffix)}</span>
+                </div>
+                <p class="town-mkt-next" data-town-market-next="${idx}">${escapeHtml(nextLine)}</p>${addrHtml}
+                <div class="mkt-meta-row">
+                  <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">지도에서 보기</a>
+                </div>
+              </li>`;
+      })
+      .join('\n');
+    marketsSectionHtml = `          <section class="town-markets-section">
+            <h2 class="sub-heading">이 고장의 오일장 (${markets.length}곳)</h2>
+            <ul class="market-detail-list">
+${marketItemsHtml}
+            </ul>${uncheckedHtml}
+          </section>`;
+  } else {
+    marketsSectionHtml = `          <section class="town-markets-section">
+            <h2 class="sub-heading">이 고장의 오일장</h2>
+            <p class="empty-desc">전국전통시장표준데이터에는 날을 정해 서는 장이 없습니다.</p>
+          </section>`;
+  }
+
+  const cityLinkHtml = town.citySlug
+    ? `\n            <a class="town-city-link" href="${escapeHtml(withBase(basePath, `/city/${town.citySlug}/`))}">여행지 화면 보기</a>`
+    : '';
+  const regionSubHtml =
+    town.region !== town.displayName
+      ? `\n            <p class="town-region-sub">${escapeHtml(town.region)}</p>`
+      : '';
+  const totalTownsLabel =
+    silence && Number(silence.totalTowns) > 0
+      ? `${Number(silence.totalTowns)}곳 모두 보기`
+      : '전체 고장 목록';
+
+  return `<!doctype html>
+<html lang="ko">
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
+<body class="page-town" data-page="town" data-town="${escapeHtml(town.slug)}" data-base-path="${escapeHtml(basePath)}" data-start-date="${escapeHtml(startDate)}" data-end-date="${escapeHtml(endDate)}">
+  <main class="wall">
+    <div class="calendar-pad">
+      <div class="calendar-metal" aria-hidden="true">
+        <span class="metal-hole"></span>
+        <span class="metal-hole"></span>
+      </div>
+      <div class="sheet-stack">
+        <article class="calendar-sheet">
+          <div class="city-topbar">
+            <a class="back-link" href="${escapeHtml(withBase(basePath, '/'))}">← 첫 화면으로 돌아가기</a>
+          </div>
+
+          <header class="town-header">
+            <h1 class="town-title">${escapeHtml(town.displayName)}</h1>${regionSubHtml}
+            <p class="town-verdict${town.silent ? ' is-silent' : ''}">${escapeHtml(resultSentence)}</p>
+          </header>
+
+          ${renderNetStatusBox()}
+
+          <div class="town-actions">
+            <button type="button" class="action-btn town-share-page-btn" id="btn-town-share" data-town-slug="${escapeHtml(town.slug)}">보내기</button>${cityLinkHtml}
+          </div>
+          <p class="ics-live" id="town-share-status" aria-live="polite"></p>
+
+${marketsSectionHtml}
+
+          <section class="town-method-section">
+            <h2 class="sub-heading">세는 법</h2>
+            <p class="town-method-text">${escapeHtml(methodText)}</p>
+          </section>
+
+          <nav class="town-bottom-nav" aria-label="고장 이동">
+            <a class="town-bottom-link" href="${escapeHtml(withBase(basePath, '/town/'))}">${escapeHtml(totalTownsLabel)}</a>
+            <a class="town-bottom-link" href="${escapeHtml(withBase(basePath, '/'))}">첫 화면으로</a>
+          </nav>
+
+          ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote, weeks: silence && silence.weeks })}
+        </article>
+        <div class="paper-edge paper-edge-1" aria-hidden="true"></div>
+        <div class="paper-edge paper-edge-2" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
+  ${renderNetStatusScript(todayStr)}
+  <script defer src="${escapeHtml(withBase(basePath, '/jangnal.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/data.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+  <script defer src="${escapeHtml(withBase(basePath, '/app.js'))}" onerror="window.__jangnalNet&amp;&amp;window.__jangnalNet.fail()"></script>
+</body>
+</html>
+`;
+}
+
+const TOWN_PROVINCE_ORDER = ['경기', '강원', '충북', '충남', '전북', '전남', '경북', '경남'];
+
+export function renderTownsIndexPage({
+  towns = [],
+  silence = null,
+  weekStart = '',
+  sourceUrl = 'https://www.genrank.com/ko-kr/',
+  dataDate = '',
+  hasDraftNote = false,
+  basePath = '',
+  siteUrl = 'http://localhost:8080',
+  inlineCss,
+}) {
+  const silentTowns = towns.filter((t) => t && t.silent);
+  const mentionedTowns = towns.filter((t) => t && !t.silent);
+  const totalTowns = towns.length;
+  const silentCount = silentTowns.length;
+  const silentWithMarketCount = silentTowns.filter((t) => (t.markets || []).length > 0).length;
+  const answers = Number(silence && silence.answers) || 0;
+
+  const title =
+    silentCount > 0
+      ? `AI가 한 번도 말하지 않은 고장 ${silentCount}곳과 시·군 ${totalTowns}곳 목록 — 가는 날이 장날`
+      : `경기·강원·충청·전라·경상 시·군 ${totalTowns}곳 목록 — 가는 날이 장날`;
+  const description =
+    silentCount > 0
+      ? `AI 답 ${answers}개에 한 번도 나오지 않은 시·군 ${silentCount}곳(오일장 ${silentWithMarketCount}곳)과 나온 시·군 ${mentionedTowns.length}곳 목록.`
+      : `경기·강원·충청·전라·경상 시·군 ${totalTowns}곳 목록과 오일장 안내.`;
+  const canonicalUrl = absUrl(siteUrl, basePath, '/town/');
+  const ogImageUrl = absUrl(
+    siteUrl,
+    basePath,
+    silentCount > 0 ? '/og/silence.png' : '/og/home.png'
+  );
+  const methodText = formatSilenceMethod(silence);
+
+  const renderTownListItem = (t, showExample) => {
+    const mCount = (t.markets || []).length;
+    const meta = showExample
+      ? t.example || (mCount > 0 ? `장 ${mCount}곳` : '장날 없음')
+      : mCount > 0
+        ? `장 ${mCount}곳`
+        : '장날 없음';
+    const label = showExample ? t.displayName : t.region;
+    return `              <li class="town-index-item">
+                <a class="town-index-link" href="${escapeHtml(withBase(basePath, `/town/${t.slug}/`))}">
+                  <span class="town-index-name">${escapeHtml(label)}</span>
+                  <span class="town-index-meta">${escapeHtml(meta)}</span>
+                </a>
+              </li>`;
+  };
+
+  const silentSectionHtml =
+    silentTowns.length > 0
+      ? `          <section class="town-index-section town-index-silent" aria-labelledby="town-silent-heading">
+            <h2 class="sub-heading town-silent-heading" id="town-silent-heading">AI 답에 한 번도 나오지 않은 고장 (${silentTowns.length}곳)</h2>
+            <ul class="town-index-list">
+${silentTowns.map((t) => renderTownListItem(t, false)).join('\n')}
+            </ul>
+          </section>`
+      : '';
+
+  const byProvince = new Map();
+  for (const t of mentionedTowns) {
+    const prov = t.province || t.region.split(/\s+/)[0] || '기타';
+    if (!byProvince.has(prov)) byProvince.set(prov, []);
+    byProvince.get(prov).push(t);
+  }
+  const provOrder = [
+    ...TOWN_PROVINCE_ORDER.filter((p) => byProvince.has(p)),
+    ...Array.from(byProvince.keys()).filter((p) => !TOWN_PROVINCE_ORDER.includes(p)),
+  ];
+
+  const provinceGroupsHtml = provOrder
+    .map((prov) => {
+      const list = byProvince.get(prov) || [];
+      return `            <div class="town-prov-group">
+              <h3 class="town-prov-heading">${escapeHtml(prov)} (${list.length}곳)</h3>
+              <ul class="town-index-list">
+${list.map((t) => renderTownListItem(t, true)).join('\n')}
+              </ul>
+            </div>`;
+    })
+    .join('\n');
+
+  return `<!doctype html>
+<html lang="ko">
+${renderHead({ title, description, canonicalUrl, ogImageUrl, basePath, inlineCss })}
+<body class="page-towns" data-page="towns" data-base-path="${escapeHtml(basePath)}">
+  <main class="wall">
+    <div class="calendar-pad">
+      <div class="calendar-metal" aria-hidden="true">
+        <span class="metal-hole"></span>
+        <span class="metal-hole"></span>
+      </div>
+      <div class="sheet-stack">
+        <article class="calendar-sheet">
+          <div class="city-topbar">
+            <a class="back-link" href="${escapeHtml(withBase(basePath, '/'))}">← 첫 화면으로 돌아가기</a>
+          </div>
+
+          <header class="town-header">
+            <h1 class="town-title">시·군 ${totalTowns}곳 목록</h1>
+            <p class="town-region-sub">${escapeHtml(
+              silentCount > 0
+                ? `한 번도 안 나온 고장 ${silentCount}곳, 나온 고장 ${mentionedTowns.length}곳`
+                : `경기·강원·충청·전라·경상 시·군 ${totalTowns}곳`
+            )}</p>
+          </header>
+
+${silentSectionHtml}
+
+          <section class="town-index-section" aria-labelledby="town-mentioned-heading">
+            <h2 class="sub-heading" id="town-mentioned-heading">AI 답에 나온 고장 (${mentionedTowns.length}곳)</h2>
+${provinceGroupsHtml}
+          </section>
+
+          <section class="town-method-section">
+            <h2 class="sub-heading">세는 법</h2>
+            <p class="town-method-text">${escapeHtml(methodText)}</p>
+          </section>
+
+          ${renderImprintFooter({ sourceUrl, weekStart, dataDate, hasDraftNote, weeks: silence && silence.weeks })}
+        </article>
+        <div class="paper-edge paper-edge-1" aria-hidden="true"></div>
+        <div class="paper-edge paper-edge-2" aria-hidden="true"></div>
+      </div>
+    </div>
+  </main>
 </body>
 </html>
 `;

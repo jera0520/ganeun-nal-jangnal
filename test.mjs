@@ -354,7 +354,8 @@ test('dist/index.html 필수 요소, 더 보기, 출처, 발견 링크, 권역 �
   assert.ok(html.includes('type="date"'));
   assert.ok(html.includes('rel="canonical"'));
   assert.ok(html.includes('property="og:image"'));
-  assert.ok(html.includes('/og/home.png'));
+  // 첫 화면을 보냈을 때 뜨는 그림은 「AI가 한 번도 말하지 않은 고장」
+  assert.ok(html.includes('/og/silence.png'));
   assert.ok(html.includes(`AI ${dataset.modelsCount}곳 중 `));
   assert.ok(html.includes('AI 추천: '));
   if (todayTotalCount > 10) {
@@ -364,7 +365,13 @@ test('dist/index.html 필수 요소, 더 보기, 출처, 발견 링크, 권역 �
     pinnedSite.files.get('index.html').includes('more-cities-fold'),
     '고정판(2026-12-26) 첫 화면에는 10곳 초과 더 보기 details가 있어야 함'
   );
-  assert.ok(html.includes('href="#market-talk"'), '상단 발견 링크가 #market-talk를 가리켜야 함');
+  if (dataset.silence && dataset.silence.silentCount > 0) {
+    assert.ok(html.includes('href="#silence-finding"'), '첫 화면에 #silence-finding 링크가 있어야 함');
+    const daySample = fs.readFileSync(path.join(distDir, 'd', todayStr, 'index.html'), 'utf8');
+    assert.ok(daySample.includes('href="#market-talk"'), '날짜 화면 상단 발견 링크가 #market-talk를 가리켜야 함');
+  } else {
+    assert.ok(html.includes('href="#market-talk"'), '상단 발견 링크가 #market-talk를 가리켜야 함');
+  }
   assert.ok(html.includes('id="market-talk"'), '하단 발견 문단에 id="market-talk"가 있어야 함');
   assert.ok(html.includes('class="area-filter is-hidden"'), 'JS 없을 때 권역 단추 줄이 숨겨져야 함');
   assert.ok(html.includes('aria-pressed="true"'));
@@ -632,7 +639,12 @@ test('⑩ market_talk 문장의 숫자가 week.json과 같다 (+ 발견 링크·
   );
 
   const expectedShort = formatFindingShort({ marketTalk: week.market_talk });
-  assert.ok(html.includes(expectedShort), '상단 한 줄 발견 문구가 있어야 함');
+  if (dataset.silence && dataset.silence.silentCount > 0) {
+    const dayHtml = fs.readFileSync(path.join(distDir, 'd', todayStr, 'index.html'), 'utf8');
+    assert.ok(dayHtml.includes(expectedShort), '날짜 화면에 상단 한 줄 발견 문구가 있어야 함');
+  } else {
+    assert.ok(html.includes(expectedShort), '상단 한 줄 발견 문구가 있어야 함');
+  }
 
   // 고정 견본(2026-12-20 주, 질문 30개)의 정확한 문장 검증
   const fixedIndexHtml = fs.readFileSync(path.join(fixedDist, 'index.html'), 'utf8');
@@ -746,7 +758,13 @@ test('sitemap.xml, robots.txt, 404.html 생성 검증', () => {
   const urlCount = (sitemap.match(/<url>/g) || []).length;
   assert.equal(
     urlCount,
-    1 + 1 + expectedRange.dates.length + dataset.cities.length + 1 + dataset.questions.length
+    1 +
+      1 +
+      expectedRange.dates.length +
+      dataset.cities.length +
+      1 +
+      dataset.questions.length +
+      (dataset.towns.length > 0 ? 1 + dataset.towns.length : 0)
   );
 
   const robots = fs.readFileSync(path.join(distDir, 'robots.txt'), 'utf8');
@@ -1874,7 +1892,11 @@ test('첫 화면에만 「자료에서 찾은 것」 4문장(formatFindings)이 
     }
   }
   const per100 = Math.round((sumOpen / known) * 100);
-  const expectedItemsCount = 2 + (marketPlaces.size > 0 ? 1 : 0) + (road3Plus > 0 ? 1 : 0);
+  const expectedItemsCount =
+    2 +
+    (dataset.silence && dataset.silence.silentCount > 0 ? 1 : 0) +
+    (marketPlaces.size > 0 ? 1 : 0) +
+    (road3Plus > 0 ? 1 : 0);
   assert.equal(findingItems.length, expectedItemsCount, `자료에서 찾은 것 항목은 ${expectedItemsCount}개여야 함`);
   assert.equal(methodLines.length, expectedItemsCount, '문장마다 어떻게 셌는지 한 줄이 있어야 함');
   assert.ok(
