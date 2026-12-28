@@ -10,6 +10,36 @@ GenRank.com 개발·영상 공모전 2027 개발 트랙 출품작.
 
 ![첫 화면, 고장 화면, 장돌뱅이 길, 여행지 화면](docs/screens.png)
 
+## 누가 언제 여나
+
+토요일 하루를 비워 둔 사람이 **전날 밤 어디로 갈지 고를 때** 엽니다. 날짜를 내일로 넘기면 AI가 추천한 여행지 가운데 그날 장이 서는 곳만 나오고, 그 자리에서 달력에 넣거나 지도를 엽니다. 갈 곳이 정해지지 않았어도, 우리 고장이 AI 답에 나왔는지 궁금할 때 첫 화면에서 이름만 넣어 봅니다.
+
+## 돌려 보기
+
+Node.js 22 이상이면 됩니다. 설치할 패키지는 없습니다.
+
+```bash
+node build.mjs && node test.mjs && node test_road.mjs && node test_more.mjs && node test_town.mjs
+python3 -m http.server 8080 -d dist
+```
+
+새 주 자료 받기(키 필요):
+
+```bash
+GENRANK_API_KEY="<발급받은_키>" node scripts/fetch-genrank.mjs
+```
+
+GitHub Actions가 날마다 00:05(한국 시간)에 새 측정 주가 있는지 확인하고, 있으면 자료를 다시 받습니다. 새 주가 없어도 첫 화면은 그날 날짜로 다시 만들어 배포합니다(`.github/workflows/weekly.yml`).
+
+## 쓴 GenRank.com API 경로
+
+| 경로(`https://www.genrank.com`) | 쓰는 곳 |
+|---|---|
+| `GET /api/v2/runs` | 새 측정 주가 끝났는지 확인 |
+| `GET /api/v2/questions/results` | 질문 30개에 AI 6곳이 추천한 장소, 말한 AI 수, 장날을 말한 답의 수 |
+
+물을 질문 30개는 `data/genrank/questions.json`에 고정해 두었습니다. 답 전문은 저장하지 않습니다. 화면에 쓰는 장소 이름, 말한 AI, 질문, 측정 주만 `data/genrank/week.json`에 남깁니다. API 키는 GitHub Actions secret에만 있고, 화면을 여는 사람의 브라우저는 API를 부르지 않습니다.
+
 ## 심사 항목마다 볼 곳
 
 | 항목 | 화면 | 코드 |
@@ -85,15 +115,6 @@ AI 6곳에 국내 여행을 묻는 질문 30개의 답 180개(2026년 12월 27�
 
 - 세는 방법: 답 원문에 「장날, 오일장, 5일장, 2·7일장, 민속장, 끝자리」 가운데 하나라도 있으면 장날을 말한 것으로 셉니다(`scripts/fetch-genrank.mjs`의 `MARKET_PATTERN`). 매주 새 자료로 다시 셉니다.
 
-## GenRank API를 쓰는 곳
-
-| 경로(`https://www.genrank.com/api/v2`) | 쓰는 곳 |
-|---|---|
-| `GET /runs` | 새 측정 주가 끝났는지 확인 |
-| `GET /questions/results` | 질문 30개에 AI 6곳이 추천한 장소, 말한 AI 수, 장날을 말한 답의 수 |
-
-물을 질문 30개는 `data/genrank/questions.json`에 고정해 두었습니다. 답 전문은 저장하지 않습니다. 화면에 쓰는 장소 이름, 말한 AI, 질문, 측정 주만 `data/genrank/week.json`에 남깁니다. API 키는 GitHub Actions secret에만 있고, 화면을 여는 사람의 브라우저는 API를 부르지 않습니다.
-
 ## 자료를 잇는 방법
 
 1. GenRank가 돌려준 장소 이름을 시·군에 잇습니다(`data/places.csv`, 464곳). 이번 주 답에 나온 지역은 104곳입니다. 처음 넣은 229곳 가운데 장날이 있는 지역의 장소는 공공기관·관광 안내, 백과사전과 한 곳씩 맞춰 봤고, 이름만으로 모호한 우도·선유도·쌍계사는 AI 답 원문으로 정했습니다. 근거 주소가 있는 것은 `source`에 적었습니다. 여러 시·군에 걸친 산은 `note`에 적었습니다. AI가 추천한 시장 25곳은 `market`에 표준데이터의 이름을 적어, 날을 정해 서는 장인지 상설시장인지 가립니다.
@@ -118,23 +139,6 @@ AI 6곳에 국내 여행을 묻는 질문 30개의 답 180개(2026년 12월 27�
 - 벚꽃, 단풍, 눈꽃 질문에만 나온 곳은 그 철이 아니면 날짜 화면의 추천에서 뺍니다. 축제는 여행지 화면에 따로 둡니다.
 - 표에 없는 새 장소는 저절로 들어오지 않습니다. 매주 실행 기록에 이름을 남기고, 시·군을 확인해 더합니다.
 - 거리는 시장 위치로 잰 직선거리입니다. 길 찾기는 카카오맵으로 이어집니다.
-
-## 돌려 보기
-
-Node.js 22 이상이면 됩니다. 설치할 패키지는 없습니다.
-
-```bash
-node build.mjs && node test.mjs && node test_road.mjs && node test_more.mjs && node test_town.mjs
-python3 -m http.server 8080 -d dist
-```
-
-새 주 자료 받기(키 필요):
-
-```bash
-GENRANK_API_KEY="<발급받은_키>" node scripts/fetch-genrank.mjs
-```
-
-GitHub Actions가 날마다 00:05(한국 시간)에 새 측정 주가 있는지 확인하고, 있으면 자료를 다시 받습니다. 새 주가 없어도 첫 화면은 그날 날짜로 다시 만들어 배포합니다(`.github/workflows/weekly.yml`).
 
 ## 출처와 라이선스
 

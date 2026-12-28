@@ -811,8 +811,8 @@ test('CSS 규칙, woff2 참조, 금지 문구, 브라우저 번들 검증', () =
 
 test('README.md 필수 항목 및 API 키 안전성 검증', () => {
   const readme = fs.readFileSync(path.join(__dirname, 'README.md'), 'utf8');
-  assert.ok(readme.includes('GET /questions/results'));
-  assert.ok(readme.includes('GET /runs'));
+  assert.ok(readme.includes('GET /api/v2/questions/results'));
+  assert.ok(readme.includes('GET /api/v2/runs'));
   assert.ok(readme.includes('GENRANK_API_KEY'));
   assert.ok(readme.includes('전국전통시장표준데이터'));
   assert.ok(!readme.includes('grk' + '_'));
